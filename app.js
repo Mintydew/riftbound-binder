@@ -74,50 +74,38 @@ function thumb(src,x,y,w,h){const e=edges(src,x,y,w,h);if(e)[x,y,w,h]=e;let W=w,
 function savePic(id,s){if(!okPic(s))return;pics.set(id,s);if(shots2)chain=chain.then(()=>shots2.doc(id).set({img:s})).catch(()=>say("A card photo didn't save. Open the card and add it again."))}
 function dropPic(id){pics.delete(id);asked.add(id);if(shots2)chain=chain.then(()=>shots2.doc(id).delete()).catch(()=>{asked.delete(id);say("The photo wasn't removed. Try again.")})}
 
-/* tcgcsv image map + riftcodex fallback cache */
-let tcgImages=null;
-const tcgImagesReady=fetch('images.json').then(r=>r.ok?r.json():{}).then(d=>{tcgImages=d}).catch(()=>{tcgImages={}});
-const RC_API='https://api.riftcodex.com';
-const rcImgs=new Map(Object.entries(ls0('rb-rcimg')||{}));
-const rcPending=new Set(),rcMiss=new Set();
-let rcSaveTimer=null;
-function saveRcCache(){clearTimeout(rcSaveTimer);rcSaveTimer=setTimeout(()=>ls('rb-rcimg',Object.fromEntries(rcImgs)),600)}
-function rcCardUrl(id){return`${RC_API}/cards/riftbound/${encodeURIComponent(id.toUpperCase())}`}
-function extractImageUrl(data){if(!data)return null;const item=Array.isArray(data)?data[0]:(Array.isArray(data.items)?data.items[0]:(data.card||data));return item?.media?.image_url||item?.images?.large||item?.images?.medium||item?.images?.small||item?.image_url||item?.image||null}
-function applyPic(id,url){if(!url)return;for(const x of document.querySelectorAll(`[data-pic="${CSS.escape(id)}"]`))paint(x,url)}
-async function fetchRcImage(id){
-  if(!id||id.startsWith('x-')||rcPending.has(id)||rcMiss.has(id))return;
-  rcPending.add(id);
-  try{
-    if(!tcgImages)await tcgImagesReady;
-    const hit=tcgImages?.[String(id).toUpperCase()];
-    if(hit){rcImgs.set(id,hit);saveRcCache();applyPic(id,hit);return}
-    const r=await fetch(rcCardUrl(id));
-    const data=r.ok?await r.json():null;
-    const url=extractImageUrl(data);
-    if(url&&/^https?:\/\//i.test(url)){rcImgs.set(id,url);saveRcCache();applyPic(id,url)}
-    else rcMiss.add(id);
-  }catch{rcMiss.add(id)}
-  finally{rcPending.delete(id)}
-}
+/* tcgplayer / tcgcsv card images (via product ID in prices.json) */
+const imgUrl=id=>{const pid=prices[id]?.[2];return pid?`https://tcgplayer-cdn.tcgplayer.com/product/${pid}_200w.jpg`:null};
+const hiResUrl=u=>u?u.replace(/_200w(\.\w+)$/i,'_in_1000x1000$1'):u;
+const paint=(e,s)=>{e.classList.add('ph');e.style.backgroundImage=`url("${s}")`};
 function preloadPage(pIndex){
   const p=lay?.pages?.[pIndex];
   if(!p||!showPics)return;
   for(const e of p.it){
-    const id=e.c.id;
-    const url=rcImgs.get(id)||tcgImages?.[String(id).toUpperCase()];
+    const url=imgUrl(e.c.id);
     if(url){const i=new Image();i.src=url}
-    else fetchRcImage(id);
   }
 }
-
-const paint=(e,s)=>{e.classList.add('ph');e.style.backgroundImage=`url("${s}")`};
-const hiResUrl=u=>u?u.replace(/_200w(\.\w+)$/i,'_in_1000x1000$1'):u;
-function hydrate(){if(!showPics)return;for(const e of document.querySelectorAll('[data-pic]:not(.ph)')){const id=e.dataset.pic,s=pics.get(id)||queue.find(q=>q.c.id===id)?.pic;
-  if(okPic(s)){paint(e,s);continue}
-  const cached=rcImgs.get(id);if(cached){paint(e,cached);continue}
-  if(shots2&&!asked.has(id)&&(own.has(id)||cfg.wish.includes(id))){asked.add(id);shots2.doc(id).get().then(d=>{const v=d.exists&&d.data()?.img;if(okPic(v)&&!pics.has(id)){pics.set(id,v);if(openId===id&&$('sheet').open)sheet(id);applyPic(id,v)}else fetchRcImage(id)}).catch(()=>{asked.delete(id);fetchRcImage(id)})}
-  else fetchRcImage(id)}}
+function hydrate(){
+  if(!showPics)return;
+  for(const e of document.querySelectorAll('[data-pic]:not(.ph)')){
+    const id=e.dataset.pic,s=pics.get(id)||queue.find(q=>q.c.id===id)?.pic;
+    if(okPic(s)){paint(e,s);continue}
+    const url=imgUrl(id);
+    if(url){paint(e,url);continue}
+    if(shots2&&!asked.has(id)&&(own.has(id)||cfg.wish.includes(id))){
+      asked.add(id);
+      shots2.doc(id).get().then(d=>{
+        const v=d.exists&&d.data()?.img;
+        if(okPic(v)&&!pics.has(id)){
+          pics.set(id,v);
+          if(openId===id&&$('sheet').open)sheet(id);
+          for(const x of document.querySelectorAll(`[data-pic="${CSS.escape(id)}"]`))paint(x,v);
+        }
+      }).catch(()=>{asked.delete(id)});
+    }
+  }
+}
 
 /* prices */
 const nice=d=>{const x=/^\d{4}-\d\d-\d\d$/.test(d)?new Date(d+'T00:00'):null;return x?x.toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'}):d};
@@ -271,7 +259,7 @@ function sheet(id){const c=cards.get(id);if(!c){$('sheet').close();return}openId
  ${(u=>u.length?`<p class="dim">In built decks: ${esc(u.join(', '))}</p>`:'')([...decks.values()].filter(d=>d.built&&d.mine).map(d=>[d,parseList(d.list).l.find(w=>w.k===norm(c.n))]).filter(x=>x[1]).map(([d,w])=>`${d.name} (${w.q})`))}
  <div>${ct('n','Normal copies',o.n)}${ct('f','Foil copies',o.f)}</div>
  <div class="row"><a class="btn" href="${esc(tcgUrl(c))}" target="_blank" rel="noopener">TCGplayer</a><a class="btn" href="${esc(rcUrl(c))}" target="_blank" rel="noopener">RiftCompare</a><button data-w="1" aria-pressed="${cfg.wish.includes(id)}" class="${cfg.wish.includes(id)?'pick':''}">${cfg.wish.includes(id)?'Watching':'Watch'}</button>${own.has(id)||cfg.wish.includes(id)?`<label class="btn" tabindex="0" role="button">${pics.has(id)?'Change photo':'Add my photo'}<input type="file" id="shp" accept="image/*" hidden></label>${pics.has(id)?'<button data-np="1">Remove photo</button>':''}`:''}${c.own?'<button data-edit="1">Edit details</button>':''}<button class="pri" data-x="1" style="margin-left:auto">Done</button></div></div>`;$('tart').classList.toggle('foil',o.f>0||!!c.v);if(!$('sheet').open)$('sheet').showModal();hydrate();
- const hi=hiResUrl(rcImgs.get(id)||tcgImages?.[String(id).toUpperCase()]);
+ const hi=hiResUrl(imgUrl(id));
  if(hi&&!pics.has(id)&&$('tart'))$('tart').style.backgroundImage=`url("${hi}")`;}
 const isPre=p=>p.k.length===cfg.levels.length&&p.k.every((k,i)=>cfg.levels[i].k===k&&cfg.levels[i].d===(p.rev&&!i?-1:1));
 const LOW={domain:'domain',type:'card type',cost:'energy cost',name:'name',rarity:'rarity',set:'set',number:'collector number',tag:'champion or region',might:'might',version:'normal or special art',qty:'copies owned'};
