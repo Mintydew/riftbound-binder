@@ -179,18 +179,38 @@ const arrow=x=>x===null||Math.abs(x)<.05?'<small>No change</small>':`<small clas
 const best=c=>Math.max(pOf(c.id,0)||0,pOf(c.id,1)||0),qty=id=>{const o=own.get(id);return o?o.n+o.f:0},plural=(n,w)=>`${n.toLocaleString('en-AU')} ${w}${n===1?'':'s'}`;
 const spot=id=>{const a=lay.at.get(id);return a?a.w==='Binder'?`Binder page ${a.p}, pocket ${a.k}`:'Box':''};
 const line=c=>{const n=qty(c.id),p=best(c);return`<button class="ln" data-open="${esc(c.id)}" ${n?'data-own="1"':''}>${sw(c)}<span><b>${esc(c.n)}</b><small>${esc([code(c),c.v,c.t].filter(Boolean).join(' · '))}</small>${n?`<small>${esc(spot(c.id))}</small>`:''}</span><span class="r"><b>${n?'×'+n:'Missing'}</b><small>${p?usd(p):'No price'}</small></span></button>`};
-function drawSetProgress(){
-  const el=$('setprog');if(!el)return;
-  const sets=[...new Set(cat.map(c=>setOf(c.id)))].sort((a,b)=>ix(SETORD,a)-ix(SETORD,b));
-  el.innerHTML=sets.map(s=>{
-    const total=[...new Set(cat.filter(c=>setOf(c.id)===s&&!c.v&&/^\d/.test(numOf(c.id))).map(c=>c.id))];
-    const got=total.filter(id=>own.has(id)).length;
-    const pct=total.length?Math.round(100*got/total.length):0;
-    const nm=setName(s);
-    return`<button class="setcard" data-setpick="${esc(nm)}" aria-label="${esc(nm)}: ${got} of ${total.length} unique cards">
-      <span class="sh"><b>${esc(nm)}</b><span class="pct">${pct}%</span></span>
-      <small>${got} / ${total.length} unique</small>
-      <span class="sbar"><i style="width:${pct}%"></i></span>
+// Optional: pin specific card IDs or image URLs for each set's banner art
+const SET_ART = {
+  // ogn: 'https://...',
+};
+
+function setArtUrl(s, list) {
+  if (SET_ART[s]) return SET_ART[s];
+  // Fallback: grab the highest-priced or first available card art in the set
+  const pick = list
+    .filter(c => prices[c.id]?.[2])
+    .sort((a, b) => best(b) - best(a))[0];
+  return pick ? imgUrl(pick.id) : null;
+}
+
+function drawSetProgress() {
+  const el = $('setprog');
+  if (!el) return;
+  const sets = [...new Set(cat.map(c => setOf(c.id)))].sort((a, b) => ix(SETORD, a) - ix(SETORD, b));
+  el.innerHTML = sets.map(s => {
+    const cardsInSet = cat.filter(c => setOf(c.id) === s && !c.v && /^\d/.test(numOf(c.id)));
+    const total = [...new Set(cardsInSet.map(c => c.id))];
+    const got = total.filter(id => own.has(id)).length;
+    const pct = total.length ? Math.round(100 * got / total.length) : 0;
+    const nm = setName(s);
+    const art = setArtUrl(s, cardsInSet);
+    return `<button class="setcard" data-setpick="${esc(nm)}" aria-label="${esc(nm)}: ${got} of ${total.length} unique cards">
+      <span class="setart" ${art ? `style="background-image:url('${esc(art)}')"` : ''}></span>
+      <span class="setmeta">
+        <span class="sh"><b>${esc(nm)}</b><span class="pct">${pct}%</span></span>
+        <small>${got} / ${total.length} unique</small>
+        <span class="sbar"><i style="width:${pct}%"></i></span>
+      </span>
     </button>`;
   }).join('');
 }
