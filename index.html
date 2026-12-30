@@ -156,7 +156,37 @@ dialog{background:#0d131f;border:1px solid #c8aa6e80;border-radius:22px;color:va
 .rm-on .ln[data-own="1"]::after{top:50%;left:6px;transform:translateY(-50%)}
 .rm-pulse{animation:rm-pulse .24s ease-out!important}
 .rm-out{animation:rm-out .22s ease-in forwards!important;pointer-events:none}
-#rmbtn.active{background:var(--down);color:#fff;border-color:var(--down)}
+#rmbtn.active{background:var(--down);color:#fff;border-color:var(--down.setcard {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+
+.setcard .setart {
+  display: block;
+  width: 100%;
+  height: 56px; /* adjust 48px–68px to taste */
+  background-color: #111827;
+  background-size: cover;
+  background-position: center 22%; /* keeps card faces/characters centered */
+  position: relative;
+}
+
+.setcard .setart::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 45%, rgba(10, 14, 23, 0.92));
+}
+
+.setcard .setmeta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 12px 10px;
+})}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs"></defs></svg>
 <header><div class="row"><div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="#c8aa6e" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="M12 22V12L4 7M12 12l8-5" stroke="#0ac8b9"/><circle cx="12" cy="12" r="2.2" fill="#c8aa6e" stroke="none"/></svg><div><h1>RIFT BINDER V2</h1><small id="tot">Loading…</small></div></div><button id="hcur" aria-label="Switch currency"><span><small>Vault value</small><b id="hval">–</b></span><i id="hcl">AUD</i></button></div></header>
