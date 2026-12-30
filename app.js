@@ -140,7 +140,7 @@ async function connect(){
  const use=n=>window.claude?.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
  use('downloads').then(d=>{dls=d});
  const[db,user]=await Promise.all([use('db'),use('user')]),id=db&&user?await user.id():null;
- if(!id){const s=ls('rb-own');if(s){takeCfg(s.cfg);if(s.players?.length)players=s.players;for(const d of s.decks||[])decks.set(d.id,d);for(const[i,o]of s.own||[])takeCard({id:i,...o,card:s.cards?.[i]})}const lp=ls('rb-prices');if(lp)usePrices(lp);ready=true;say('Saving only in this browser. Open the page signed in to Claude to keep your collection across devices.');draw();return}
+ if(!id){const s=ls('rb-own');if(s){takeCfg(s.cfg);if(s.players?.length)players=s.players;for(const d of s.decks||[])decks.set(d.id,d);for(const[i,o]of s.own||[])takeCard({id:i,...o,card:s.cards?.[i]})}const lp=ls('rb-prices');if(lp)usePrices(lp);ready=true;say('');draw();return}
  const c=db.collection('data/users/'+id),t=setTimeout(()=>say('Still loading your collection. Check your connection if this continues.'),10000);
  c.onSnapshot(s=>{if(s.metadata?.fromCache&&!ready)return;clearTimeout(t);if(!ready){ready=true;col=c;shots2=db.collection('data/users/'+id+'/lists/photos');shots2.doc('cover').get().then(d=>{if(d.exists)setCover(d.data().img)}).catch(()=>{});say('')}
   const n0=cat.length,ds=new Set();const seen=new Set();for(const d of [...s.docs].sort((a,b)=>b.id.startsWith('list-')-a.id.startsWith('list-'))){const v=d.data();if(d.id==='settings'){if(!pend.has('settings'))takeCfg(JSON.parse(JSON.stringify(v.cfg||{})));continue}if(d.id==='prices'){if(!pend.has('prices')){usePrices({p:JSON.parse(JSON.stringify(v.p||{})),date:String(v.date||'')})}continue}
