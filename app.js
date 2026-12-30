@@ -181,7 +181,14 @@ const spot=id=>{const a=lay.at.get(id);return a?a.w==='Binder'?`Binder page ${a.
 const line=c=>{const n=qty(c.id),p=best(c);return`<button class="ln" data-open="${esc(c.id)}" ${n?'data-own="1"':''}>${sw(c)}<span><b>${esc(c.n)}</b><small>${esc([code(c),c.v,c.t].filter(Boolean).join(' · '))}</small>${n?`<small>${esc(spot(c.id))}</small>`:''}</span><span class="r"><b>${n?'×'+n:'Missing'}</b><small>${p?usd(p):'No price'}</small></span></button>`};
 // Optional: pin specific card IDs or image URLs for each set's banner art
 const SET_ART = {
-  // ogn: 'https://...',
+  ogn: 'https://cdn.shopify.com/s/files/1/0502/9452/2053/files/Riftbound_LeagueofLegendsTCG_OriginsBoosterPack.png?v=1758488753&width=800',
+  ogs: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRih52O3Z-jE8LHjFdWcY8Mrnzh2l214CynKu_bK2eW0zDpjcoGpsOKzGE&s=10',
+  sfd: 'https://tcgplayer-cdn.tcgplayer.com/product/661954_in_1000x1000.jpg',
+  unl: 'https://m.media-amazon.com/images/I/7109Yc-EmjL._AC_UF350,350_QL80_.jpg',
+  ven: 'https://www.rnrhobbies.com.au/cdn/shop/files/RiftboundLeagueofLegendsVendettaboosterpack.webp?v=1781167892&width=1946',
+  vnd: 'https://www.rnrhobbies.com.au/cdn/shop/files/RiftboundLeagueofLegendsVendettaboosterpack.webp?v=1781167892&width=1946',
+  rad: 'https://img.cardnexus.com/riftbound/radsleevedbooster.png/w960.webp',
+  rdn: 'https://img.cardnexus.com/riftbound/radsleevedbooster.png/w960.webp'
 };
 
 function setArtUrl(s, list) {
@@ -277,7 +284,7 @@ function sheet(id){const c=cards.get(id);if(!c){$('sheet').close();return}openId
  ${own.has(id)?`<p><b>${esc(spot(id))}</b><br><span class="dim">${esc(lay.at.get(id)?.s||'')}${lay.at.get(id)?.prev?', after '+esc(lay.at.get(id).prev):''}${lay.sp.has(id)?`. ${lay.sp.get(id)} in spares`:''}</span></p>`:''}
  ${(u=>u.length?`<p class="dim">In built decks: ${esc(u.join(', '))}</p>`:'')([...decks.values()].filter(d=>d.built&&d.mine).map(d=>[d,parseList(d.list).l.find(w=>w.k===norm(c.n))]).filter(x=>x[1]).map(([d,w])=>`${d.name} (${w.q})`))}
  <div>${ct('n','Normal copies',o.n)}${ct('f','Foil copies',o.f)}</div>
- <div class="row"><a class="btn" href="${esc(tcgUrl(c))}" target="_blank" rel="noopener">TCGplayer</a><a class="btn" href="${esc(rcUrl(c))}" target="_blank" rel="noopener">RiftCompare</a><button data-w="1" aria-pressed="${cfg.wish.includes(id)}" class="${cfg.wish.includes(id)?'pick':''}">${cfg.wish.includes(id)?'Watching':'Watch'}</button>${c.own?'<button data-edit="1">Edit details</button>':''}<button class="pri" data-x="1" style="margin-left:auto">Done</button></div></div>`;$('tart').classList.toggle('foil',o.f>0||!!c.v);if(!$('sheet').open)$('sheet').showModal();hydrate();
+ <div class="row"><a class="btn" href="${esc(tcgUrl(c))}" target="_blank" rel="noopener">TCGplayer</a><a class="btn" href="${esc(rcUrl(c))}" target="_blank" rel="noopener">RiftCompare</a><button data-w="1" aria-pressed="${cfg.wish.includes(id)}" class="${cfg.wish.includes(id)?'pick':''}">${cfg.wish.includes(id)?'Watching':'Watch'}</button>${c.own?'<button data-edit="1">Edit details</button>':''}${own.has(id)?'<button class="btn-rm" data-rmall="1" style="margin-left:auto">Remove</button>':''}<button class="pri" data-x="1" ${own.has(id)?'':'style="margin-left:auto"'}>Done</button></div></div>`;$('tart').classList.toggle('foil',o.f>0||!!c.v);if(!$('sheet').open)$('sheet').showModal();hydrate();
  const hi=hiResUrl(imgUrl(id));
  if(hi&&$('tart'))$('tart').style.backgroundImage=`url("${hi}")`;}
 const isPre=p=>p.k.length===cfg.levels.length&&p.k.every((k,i)=>cfg.levels[i].k===k&&cfg.levels[i].d===(p.rev&&!i?-1:1));
@@ -408,7 +415,9 @@ $('sheet').addEventListener('pointermove',e=>{const s=e.target.closest('.stage')
 for(const ev of['pointerleave','pointerup','pointercancel'])$('sheet').addEventListener(ev,()=>{const t=$('tilt');if(t)t.style.transform=''});
 $('sheet').onclick=e=>{if(e.target===$('sheet')){$('sheet').close();return}
  if(e.target.closest('#tart')){const m=$('tart').style.backgroundImage.match(/url\("([^"]+)"\)/);if(m){$('zimg').src=m[1];$('zoom').showModal()}return}
- const b=e.target.closest('button');if(!b)return;const D=b.dataset;if(D.x){$('sheet').close();return}if(D.w){if(!ready)return;cfg.wish=cfg.wish.includes(openId)?cfg.wish.filter(i=>i!==openId):[...cfg.wish,openId];saveCfg();draw();sheet(openId);return}
+ const b=e.target.closest('button');if(!b)return;const D=b.dataset;if(D.x){$('sheet').close();return}
+ if(D.rmall){if(!ready)return;setOwn(openId,0,0);draw();$('sheet').close();return}
+ if(D.w){if(!ready)return;cfg.wish=cfg.wish.includes(openId)?cfg.wish.filter(i=>i!==openId):[...cfg.wish,openId];saveCfg();draw();sheet(openId);return}
  if(D.s){if(!ready)return;const o={...(own.get(openId)||{n:0,f:0})};bump(o,D.s);setOwn(openId,o.n,o.f);draw();sheet(openId);($('sheet').querySelector(`[data-s="${D.s}"]:not(:disabled)`)||$('sheet').querySelector('[data-x]')).focus()}
  if(D.edit){const old=cards.get(openId);$('sheet').close();ask('Edit card',c=>{const o=own.get(old.id)||{n:0,f:0},t=c.id!==old.id&&own.get(c.id)||{n:0,f:0};if(c.id!==old.id){setOwn(old.id,0,0);cards.delete(old.id)}if(!cat.some(x=>x.id===c.id))cards.set(c.id,c);setOwn(c.id,o.n+t.n,o.f+t.f);draw()},old)}};
 $('zoom').onclick=()=>$('zoom').close();
