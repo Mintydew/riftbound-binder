@@ -181,14 +181,14 @@ const spot=id=>{const a=lay.at.get(id);return a?a.w==='Binder'?`Binder page ${a.
 const line=c=>{const n=qty(c.id),p=best(c);return`<button class="ln" data-open="${esc(c.id)}" ${n?'data-own="1"':''}>${sw(c)}<span><b>${esc(c.n)}</b><small>${esc([code(c),c.v,c.t].filter(Boolean).join(' · '))}</small>${n?`<small>${esc(spot(c.id))}</small>`:''}</span><span class="r"><b>${n?'×'+n:'Missing'}</b><small>${p?usd(p):'No price'}</small></span></button>`};
 // Optional: pin specific card IDs or image URLs for each set's banner art
 const SET_ART = {
-  ogn: 'https://cdn.shopify.com/s/files/1/0502/9452/2053/files/Riftbound_LeagueofLegendsTCG_OriginsBoosterPack.png?v=1758488753&width=800',
+  ogn: 'https://otakura.com/cdn/shop/files/Group_14.webp?v=1777972565&width=800',
   ogs: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRih52O3Z-jE8LHjFdWcY8Mrnzh2l214CynKu_bK2eW0zDpjcoGpsOKzGE&s=10',
-  sfd: 'https://tcgplayer-cdn.tcgplayer.com/product/661954_in_1000x1000.jpg',
-  unl: 'https://m.media-amazon.com/images/I/7109Yc-EmjL._AC_UF350,350_QL80_.jpg',
-  ven: 'https://www.rnrhobbies.com.au/cdn/shop/files/RiftboundLeagueofLegendsVendettaboosterpack.webp?v=1781167892&width=1946',
-  vnd: 'https://www.rnrhobbies.com.au/cdn/shop/files/RiftboundLeagueofLegendsVendettaboosterpack.webp?v=1781167892&width=1946',
-  rad: 'https://img.cardnexus.com/riftbound/radsleevedbooster.png/w960.webp',
-  rdn: 'https://img.cardnexus.com/riftbound/radsleevedbooster.png/w960.webp'
+  sfd: 'https://cdn.shopify.com/s/files/1/0592/1606/8768/files/Spiritforged-Logo.png?v=1766614079',
+  unl: 'https://otakura.com/cdn/shop/files/unleashed_set.webp?v=1777972856&width=800',
+  ven: 'https://otakura.com/cdn/shop/files/Group_12.webp?v=1777970954&width=800',
+  vnd: 'https://otakura.com/cdn/shop/files/Group_12.webp?v=1777970954&width=800',
+  rad: 'https://pressreleases.triplepointpr.com/wp-content/uploads/Radiance_Wordmar_Color-scaled.png',
+  rdn: 'https://pressreleases.triplepointpr.com/wp-content/uploads/Radiance_Wordmar_Color-scaled.png'
 };
 
 function setArtUrl(s, list) {
