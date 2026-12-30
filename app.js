@@ -212,7 +212,22 @@ const arrow=x=>x===null||Math.abs(x)<.05?'<small>No change</small>':`<small clas
 const best=c=>Math.max(pOf(c.id,0)||0,pOf(c.id,1)||0),qty=id=>{const o=own.get(id);return o?o.n+o.f:0},plural=(n,w)=>`${n.toLocaleString('en-AU')} ${w}${n===1?'':'s'}`;
 const spot=id=>{const a=lay.at.get(id);return a?a.w==='Binder'?`Binder page ${a.p}, pocket ${a.k}`:'Box':''};
 const line=c=>{const n=qty(c.id),p=best(c);return`<button class="ln" data-open="${esc(c.id)}">${sw(c)}<span><b>${esc(c.n)}</b><small>${esc([code(c),c.v,c.t].filter(Boolean).join(' · '))}</small>${n?`<small>${esc(spot(c.id))}</small>`:''}</span><span class="r"><b>${n?'×'+n:'Missing'}</b><small>${p?usd(p):'No price'}</small></span></button>`};
-function drawCol(){for(const b of $('where').children){const on=b.dataset.v===view;b.className=on?'pick':'';b.setAttribute('aria-pressed',on)}for(const v of['binder','cards'])$('v-'+v).hidden=v!==view;({binder:drawBinder,cards:drawCards})[view]()}
+function drawSetProgress(){
+  const el=$('setprog');if(!el)return;
+  const sets=[...new Set(cat.map(c=>setOf(c.id)))].sort((a,b)=>ix(SETORD,a)-ix(SETORD,b));
+  el.innerHTML=sets.map(s=>{
+    const total=[...new Set(cat.filter(c=>setOf(c.id)===s&&!c.v&&/^\d/.test(numOf(c.id))).map(c=>c.id))];
+    const got=total.filter(id=>own.has(id)).length;
+    const pct=total.length?Math.round(100*got/total.length):0;
+    const nm=setName(s);
+    return`<button class="setcard" data-setpick="${esc(nm)}" aria-label="${esc(nm)}: ${got} of ${total.length} unique cards">
+      <span class="sh"><b>${esc(nm)}</b><span class="pct">${pct}%</span></span>
+      <small>${got} / ${total.length} unique</small>
+      <span class="sbar"><i style="width:${pct}%"></i></span>
+    </button>`;
+  }).join('');
+}
+function drawCol(){drawSetProgress();for(const b of $('where').children){const on=b.dataset.v===view;b.className=on?'pick':'';b.setAttribute('aria-pressed',on)}for(const v of['binder','cards'])$('v-'+v).hidden=v!==view;({binder:drawBinder,cards:drawCards})[view]()}
 function drawBinder(){const n=a=>a.reduce((s,e)=>s+e.q,0);page=Math.max(0,Math.min(page,lay.pages.length-1));const p=lay.pages[page],w={4:2,9:3,12:4}[cfg.pockets]||3;
  const rest=[['X',n(lay.X),'in your box'],['S',n(lay.S),'in spares']].filter(x=>x[1]).map(x=>`<button class="lnk" data-in="${x[0]}">${plural(x[1],'card')} ${x[2]}</button>`).join('');
  if(!p){$('v-binder').innerHTML=`<p>${own.size?'None of your cards go in the binder with your current rules.':'Your binder is empty. Scan some cards and they will fill these pages in your sorting order.'}</p><div class="row"><button class="pri" data-go="${own.size?'sorting':'scan'}">${own.size?'Change sorting':'Scan cards'}</button></div>${rest?`<div>${rest}</div>`:''}`;return}
@@ -321,7 +336,7 @@ function filters(){const s=[...new Set([...cards.values()].map(c=>setName(setOf(
 /* find or enter a card */
 function ask(title,cb,edit){dcb=cb;$('dh').textContent=title;$('dfind').hidden=!!edit;$('df').hidden=!edit;$('dq').value='';$('dr').innerHTML='';if(edit)fill(edit);$('dlg').showModal()}
 function fill(c){$('df').dataset.id=c?.id||'';$('xn').value=c?.n||'';$('xc').value=c&&setOf(c.id)!=='x'?code(c):'';$('xt').value=c?.t||'Unit';$('xd1').value=c?.d[0]||'';$('xd2').value=c?.d[1]||'';$('xe').value=c?.c??'';$('xr').value=c?.r||'Common'}
-$('dq').oninput=()=>{const q=norm($('dq').value);$('dr').innerHTML=q.length<2?'':[...cards.values()].filter(c=>norm(c.n).includes(q)||norm(code(c)).includes(q)).slice(0,12).map(c=>`<button class="res" data-c="${esc(c.id)}">${sw(c)}<span>${esc(c.n)}<br><small class="dim">${sub(c)}</small></span></button>`).join('')||'<p class="dim">No match.</p>'};
+$('dq').oninput=()=>{const q=norm($('dq').value);$('dr').innerHTML=q.length<2?'':[...cards.values()].filter(c=>norm(c.n).includes(q)||norm(code(c)).includes(q)).slice(0,12).map(c=>`<button class="res" data-c="${esc(c.id)}">${sw(c)}<span>${esc(c.n)}<br><small class="dim">${sub(c)}</small></span></button>`).join('')||'<p class="dim">No match.</p>';hydrate()};
 $('dr').onclick=e=>{const b=e.target.closest('[data-c]');if(b){$('dlg').close();dcb(cards.get(b.dataset.c))}};
 $('dnew').onclick=()=>{$('dfind').hidden=true;$('df').hidden=false;fill({id:'x-',n:$('dq').value,d:[],t:'Unit',r:'Common',c:0})};
 $('dx').onclick=()=>$('dlg').close();
@@ -329,7 +344,7 @@ $('df').onsubmit=e=>{e.preventDefault();const old=cards.get($('df').dataset.id),
 
 /* events */
 const files=(inp,fn)=>{$(inp).onchange=()=>{const f=[...$(inp).files];$(inp).value='';if(f.length)fn(f)}};
-new MutationObserver(hydrate).observe(document.querySelector('main'),{childList:true,subtree:true});
+new MutationObserver(hydrate).observe(document.body,{childList:true,subtree:true});
 const okCover=s=>typeof s==='string'&&s.length<400000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s);
 function setCover(s){const on=okCover(s);$('cover').hidden=$('covx').hidden=!on;$('cover').style.backgroundImage=on?`url("${s}")`:'';$('covt').textContent=on?'Change cover photo':'Add a cover photo'}
 files('cov',async([f])=>{try{const b=await createImageBitmap(f),k=Math.min(1,1000/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);const s=c.toDataURL('image/jpeg',.75);if(!okCover(s))throw 0;setCover(s);
@@ -364,6 +379,7 @@ $('mtabs').onclick=e=>{const t=e.target.dataset.t;if(t){mt=t;drawMarket()}};$('m
 for(const s of['market','vault','recent'])$(s).addEventListener('click',e=>{const D=e.target.closest('button')?.dataset;if(D?.open)sheet(D.open);else if(D?.go)location.hash=D.go});
 $('collection').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const D=b.dataset;
  if(D.open)sheet(D.open);else if(D.go)location.hash=D.go;else if(D.p){page=+D.p;drawCol()}else if(D.more){shown+=60;drawCol()}
+ else if(D.setpick){clearF();$('fset').value=D.setpick;$('fown').value='';view='cards';drawCol()}
  else if(D.in){clearF();$('fwhere').value=D.in;view='cards';drawCol()}else if(D.every){$('fown').value='';drawCol()}});
 $('v-binder').addEventListener('change',e=>{if(e.target.id==='jump'){page=+e.target.value;drawCol();$('jump')?.focus()}});
 const clearF=()=>{for(const i of['q','fset','fdom','fwhere','fsort'])$(i).value='';$('fown').value='1';shown=60};
