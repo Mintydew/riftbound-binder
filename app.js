@@ -8,6 +8,7 @@ const DEF={levels:PRE['By domain'].k.map(k=>({k,d:1})),sec:2,domains:DOM,types:T
 let cat=[],cards=new Map(),own=new Map(),cfg=structuredClone(DEF),queue=[],batch=null,ready=false,col=null,dls=null,ctl=null;
 let week=null,day=null,recent=ls0('rb-recent')||[],mt='trend',auto=null,prices={},prDate='',missed=[],timer=null;
 let view='binder',page=0,shown=60,lay=null,dcb=null,stream=null,shots2=null;
+let rmMode=false;
 const ls=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch{return null}};
 const say=(t)=>{$('msg').hidden=!t;$('msg').textContent=t||''};
 const norm=s=>String(s||'').normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -177,7 +178,7 @@ const chg7=(id,src=week)=>{const p=prices[id],w=src?.p?.[id];if(!p||!w)return nu
 const arrow=x=>x===null||Math.abs(x)<.05?'<small>No change</small>':`<small class="${x>0?'up':'dn'}">${x>0?'+':'−'}${Math.abs(x).toFixed(1)}%</small>`;
 const best=c=>Math.max(pOf(c.id,0)||0,pOf(c.id,1)||0),qty=id=>{const o=own.get(id);return o?o.n+o.f:0},plural=(n,w)=>`${n.toLocaleString('en-AU')} ${w}${n===1?'':'s'}`;
 const spot=id=>{const a=lay.at.get(id);return a?a.w==='Binder'?`Binder page ${a.p}, pocket ${a.k}`:'Box':''};
-const line=c=>{const n=qty(c.id),p=best(c);return`<button class="ln" data-open="${esc(c.id)}">${sw(c)}<span><b>${esc(c.n)}</b><small>${esc([code(c),c.v,c.t].filter(Boolean).join(' · '))}</small>${n?`<small>${esc(spot(c.id))}</small>`:''}</span><span class="r"><b>${n?'×'+n:'Missing'}</b><small>${p?usd(p):'No price'}</small></span></button>`};
+const line=c=>{const n=qty(c.id),p=best(c);return`<button class="ln" data-open="${esc(c.id)}" ${n?'data-own="1"':''}>${sw(c)}<span><b>${esc(c.n)}</b><small>${esc([code(c),c.v,c.t].filter(Boolean).join(' · '))}</small>${n?`<small>${esc(spot(c.id))}</small>`:''}</span><span class="r"><b>${n?'×'+n:'Missing'}</b><small>${p?usd(p):'No price'}</small></span></button>`};
 function drawSetProgress(){
   const el=$('setprog');if(!el)return;
   const sets=[...new Set(cat.map(c=>setOf(c.id)))].sort((a,b)=>ix(SETORD,a)-ix(SETORD,b));
@@ -193,10 +194,28 @@ function drawSetProgress(){
     </button>`;
   }).join('');
 }
-function drawCol(){drawSetProgress();for(const b of $('where').children){const on=b.dataset.v===view;b.className=on?'pick':'';b.setAttribute('aria-pressed',on)}for(const v of['binder','cards'])$('v-'+v).hidden=v!==view;({binder:drawBinder,cards:drawCards})[view]()}
+function drawCol(){
+  if(!own.size)rmMode=false;
+  const rb=$('rmbtn');
+  if(rb){rb.hidden=!own.size;rb.textContent=rmMode?'Done':'Remove cards';rb.classList.toggle('active',rmMode)}
+  $('collection').classList.toggle('rm-on',rmMode);
+  drawSetProgress();
+  for(const b of $('where').children){const on=b.dataset.v===view;b.className=on?'pick':'';b.setAttribute('aria-pressed',on)}
+  for(const v of['binder','cards'])$('v-'+v).hidden=v!==view;
+  ({binder:drawBinder,cards:drawCards})[view]();
+}
 function drawBinder(){const n=a=>a.reduce((s,e)=>s+e.q,0);page=Math.max(0,Math.min(page,lay.pages.length-1));const p=lay.pages[page],w={4:2,9:3,12:4}[cfg.pockets]||3;
  const rest=[['X',n(lay.X),'in your box'],['S',n(lay.S),'in spares']].filter(x=>x[1]).map(x=>`<button class="lnk" data-in="${x[0]}">${plural(x[1],'card')} ${x[2]}</button>`).join('');
- if(!p){$('v-binder').innerHTML=`<p>${own.size?'None of your cards go in the binder with your current rules.':'Your binder is empty. Scan some cards and they will fill these pages in your sorting order.'}</p><div class="row"><button class="pri" data-go="${own.size?'sorting':'scan'}">${own.size?'Change sorting':'Scan cards'}</button></div>${rest?`<div>${rest}</div>`:''}`;return}
+ if(!p){
+  $('v-binder').innerHTML=`<div class="empty-binder">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M4 12h16"/></svg>
+    <h3>${own.size?'No cards match your binder rules':'Your binder is empty'}</h3>
+    <p>${own.size?'Adjust your sorting style to bring more cards into your binder.':'Scan your cards to fill these pages automatically in your sorting order.'}</p>
+    <div class="row" style="justify-content:center"><button class="pri" data-go="${own.size?'sorting':'scan'}">${own.size?'Change sorting':'Scan cards'}</button></div>
+    ${rest?`<div style="margin-top:4px">${rest}</div>`:''}
+  </div>`;
+  return;
+}
  const cur=secOf(p.it[0].c);
  $('v-binder').innerHTML=`${lay.secs.length>1?`<label class="ask" style="padding:0;max-width:620px;width:100%;margin:auto"><span class="dim">Jump to a section</span><select id="jump">${lay.secs.map((s,i)=>`<option value="${s.p}" ${s.s===cur?'selected':''}>${esc(s.s)} (${s.n})</option>`).join('')}</select></label>`:''}
  <div class="bar"><button data-p="${page-1}" ${page?'':'disabled'} aria-label="Previous page">←</button><strong style="text-align:center;align-self:center">Page ${page+1} of ${lay.pages.length}</strong><button data-p="${page+1}" ${page+1<lay.pages.length?'':'disabled'} aria-label="Next page">→</button></div>
@@ -342,10 +361,24 @@ $('manual').onclick=()=>ask('Add a card',c=>{enqueue({c,why:''},1,0);drawQueue()
 $('where').onclick=e=>{const v=e.target.closest('[data-v]')?.dataset.v;if(v){view=v;shown=60;drawCol()}};
 $('mtabs').onclick=e=>{const t=e.target.dataset.t;if(t){mt=t;drawMarket()}};$('mine').onchange=drawMarket;
 for(const s of['market','vault','recent'])$(s).addEventListener('click',e=>{const D=e.target.closest('button')?.dataset;if(D?.open)sheet(D.open);else if(D?.go)location.hash=D.go});
-$('collection').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const D=b.dataset;
- if(D.open)sheet(D.open);else if(D.go)location.hash=D.go;else if(D.p){page=+D.p;drawCol()}else if(D.more){shown+=60;drawCol()}
- else if(D.setpick){clearF();$('fset').value=D.setpick;$('fown').value='';view='cards';drawCol()}
- else if(D.in){clearF();$('fwhere').value=D.in;view='cards';drawCol()}else if(D.every){$('fown').value='';drawCol()}});
+$('rmbtn')?.addEventListener('click',()=>{rmMode=!rmMode;drawCol()});
+$('collection').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const D=b.dataset;
+  if(D.open){
+    if(rmMode){
+      const id=D.open,o=own.get(id);if(!o)return;
+      const n=o.n>0?o.n-1:0,f=o.n>0?o.f:Math.max(0,o.f-1);
+      const last=(n+f)===0;
+      b.classList.add(last?'rm-out':'rm-pulse');
+      setTimeout(()=>{setOwn(id,n,f);draw()},last?220:140);
+      return;
+    }
+    sheet(D.open);
+  }
+  else if(D.go)location.hash=D.go;else if(D.p){page=+D.p;drawCol()}else if(D.more){shown+=60;drawCol()}
+  else if(D.setpick){clearF();$('fset').value=D.setpick;$('fown').value='';view='cards';drawCol()}
+  else if(D.in){clearF();$('fwhere').value=D.in;view='cards';drawCol()}else if(D.every){$('fown').value='';drawCol()}
+});
 $('v-binder').addEventListener('change',e=>{if(e.target.id==='jump'){page=+e.target.value;drawCol();$('jump')?.focus()}});
 const clearF=()=>{for(const i of['q','fset','fdom','fwhere','fsort'])$(i).value='';$('fown').value='1';shown=60};
 $('fclear').onclick=()=>{clearF();drawCol()};
