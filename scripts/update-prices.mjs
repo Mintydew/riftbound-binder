@@ -2,11 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const PRICES_PATH = path.resolve('prices.json');
+const IMAGES_PATH = path.resolve('images.json');
+const TCGCSV_CATEGORY = 89; // Riftbound: League of Legends TCG
+
 const EXISTING = fs.existsSync(PRICES_PATH)
   ? JSON.parse(fs.readFileSync(PRICES_PATH, 'utf8'))
   : { date: '', fx: null, totals: {}, day: null, week: null, p: {} };
 
-// Today's date in YYYY-MM-DD (UTC)
 const today = new Date().toISOString().slice(0, 10);
 
 async function fetchAudRate() {
@@ -24,8 +26,41 @@ async function fetchAudRate() {
   return EXISTING.fx;
 }
 
+function hiRes(url) {
+  if (!url) return null;
+  return url.replace(/_200w(\.\w+)$/i, '_in_1000x1000$1');
+}
+
+async function fetchTcgcsvImages() {
+  const images = {};
+  const gRes = await fetch(`https://tcgcsv.com/tcgplayer/${TCGCSV_CATEGORY}/groups`);
+  if (!gRes.ok) throw new Error(`TCGCSV groups HTTP ${gRes.status}`);
+  const groups = (await gRes.json()).results || [];
+
+  for (const g of groups) {
+    const pRes = await fetch(`https://tcgcsv.com/tcgplayer/${TCGCSV_CATEGORY}/${g.groupId}/products`);
+    if (!pRes.ok) continue;
+    const products = (await pRes.json()).results || [];
+
+    for (const prod of products) {
+      const img = hiRes(prod.imageUrl);
+      if (!img) continue;
+
+      // Key by productId (matches TCGplayer ID if present)
+      if (prod.productId) images[String(prod.productId)] = img;
+
+      // Key by card number from extendedData (e.g. RAD-043, OGN-038)
+      const numField = (prod.extendedData || []).find((f) => f.name === 'Number');
+      if (numField?.value) {
+        images[numField.value.trim().toUpperCase()] = img;
+      }
+    }
+  }
+  return images;
+}
+
 async function run() {
-  // Keep previous prices intact while rotating day/week snapshots and updating FX
+  // 1. Rotate daily/weekly price snapshots and refresh AUD rate
   const prevP = {};
   for (const [id, arr] of Object.entries(EXISTING.p || {})) {
     prevP[id] = [arr[0] ?? null, arr[1] ?? null];
@@ -34,32 +69,25 @@ async function run() {
   let day = EXISTING.day;
   let week = EXISTING.week;
 
-  // Rotate snapshots if we're on a new calendar day
   if (EXISTING.date && EXISTING.date !== today && Object.keys(prevP).length > 0) {
     day = { date: EXISTING.date, p: prevP };
-
-    if (!week || !week.date) {
+    if (!week || !week.date || (Date.parse(today) - Date.parse(week.date)) / 86400000 >= 7) {
       week = { date: EXISTING.date, p: prevP };
-    } else {
-      const daysDiff = (Date.parse(today) - Date.parse(week.date)) / 86400000;
-      if (daysDiff >= 7) {
-        week = { date: EXISTING.date, p: prevP };
-      }
     }
   }
 
   const fx = await fetchAudRate();
-
-  const updated = {
-    ...EXISTING,
-    date: today,
-    fx,
-    day,
-    week,
-  };
-
-  fs.writeFileSync(PRICES_PATH, JSON.stringify(updated, null, 1) + '\n', 'utf8');
+  fs.writeFileSync(PRICES_PATH, JSON.stringify({ ...EXISTING, date: today, fx, day, week }, null, 1) + '\n', 'utf8');
   console.log(`Updated prices.json for ${today} (AUD: ${fx?.aud ?? 'unchanged'})`);
+
+  // 2. Build images.json from TCGCSV
+  try {
+    const images = await fetchTcgcsvImages();
+    fs.writeFileSync(IMAGES_PATH, JSON.stringify(images), 'utf8');
+    console.log(`Saved ${Object.keys(images).length} entries to images.json`);
+  } catch (err) {
+    console.warn('Could not update images.json:', err.message);
+  }
 }
 
 run().catch((err) => {
