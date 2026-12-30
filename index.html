@@ -120,6 +120,21 @@ dialog{background:#0d131f;border:1px solid #c8aa6e80;border-radius:22px;color:va
 .brd{display:flex;height:12px;border-radius:9px;overflow:hidden;margin:12px 0 8px;gap:2px}.brd i{display:block}.ln.tr{grid-template-columns:22px 42px minmax(0,1fr) auto;gap:10px}.rk{color:var(--gold);font-family:Cinzel,serif}.mvb{display:block;height:5px;margin-top:6px}.mvb i{display:block;height:100%;border-radius:9px}.sett{width:100%;border-collapse:collapse;margin-top:8px;font-size:15px}.sett th{font-size:13px;color:var(--dim);font-weight:500}.sett td,.sett th{text-align:right;padding:7px 0;border-bottom:1px solid #c8aa6e26}.sett td:first-child,.sett th:first-child{text-align:left}.sett small{font-size:15px;font-weight:600}.tabs button{font-size:15px}.vers{display:flex;gap:8px;overflow-x:auto;padding:8px 2px}.vers button{flex:none;text-align:left;font-size:14px;line-height:1.3;padding:8px 12px}.vers small{display:block;font-size:13px;color:var(--dim)}.vers .pick small{color:#0a0e17}#tilt{transition:transform .12s ease-out;max-width:230px;margin:auto}.stage{perspective:1000px}
 @media(max-width:600px){#sheet,#dk{border-radius:22px 22px 0 0;border-width:1px 0 0}}
 
+/* Unique-card set tracker */
+.setprog{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:4px}
+.setcard{display:block;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:inherit;text-align:left;cursor:pointer}
+.setcard .sh{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.setcard b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.setcard .pct{font-size:12px;opacity:.7;flex-shrink:0}
+.setcard small{display:block;font-size:12px;opacity:.75;margin:2px 0 6px}
+.setcard .sbar{display:block;height:5px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
+.setcard .sbar i{display:block;height:100%;background:var(--up,#10b981)}
+
+/* Card zoom lightbox */
+#tart{cursor:zoom-in}
+#zoom{border:0;padding:16px;background:#000d;width:100vw;max-width:100vw;height:100vh;max-height:100vh;margin:0;display:flex;align-items:center;justify-content:center;cursor:zoom-out}
+#zoom:not([open]){display:none}
+#zoom img{max-width:100%;max-height:100%;object-fit:contain;border-radius:14px;box-shadow:0 20px 60px #000c}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs"></defs></svg>
 <header><div class="row"><div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="#c8aa6e" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="M12 22V12L4 7M12 12l8-5" stroke="#0ac8b9"/><circle cx="12" cy="12" r="2.2" fill="#c8aa6e" stroke="none"/></svg><div><h1>RIFT BINDER V2</h1><small id="tot">Loading…</small></div></div><button id="hcur" aria-label="Switch currency"><span><small>Vault value</small><b id="hval">–</b></span><i id="hcl">AUD</i></button></div></header>
@@ -149,6 +164,7 @@ dialog{background:#0d131f;border:1px solid #c8aa6e80;border-radius:22px;color:va
 
 <section id="collection" class="stackv" hidden>
  <div class="row" style="justify-content:space-between"><h2>Binder</h2><a class="btn" href="#sorting">Sorting style</a></div>
+ <div id="setprog" class="setprog"></div>
  <div class="tabs" style="grid-template-columns:1fr 1fr" id="where" role="group" aria-label="Collection view"><button data-v="binder">Binder</button><button data-v="cards">Cards</button></div>
  <div id="v-binder" class="stackv"></div>
  <div id="v-cards" class="stackv">
@@ -176,7 +192,6 @@ dialog{background:#0d131f;border:1px solid #c8aa6e80;border-radius:22px;color:va
  <p class="dim"><span id="prt"></span> Market prices come from TCGplayer through <a href="https://tcgcsv.com" target="_blank" rel="noopener">tcgcsv.com</a> and refresh daily.</p>
 </section>
 
-
 <section id="sorting" class="stackv" hidden>
  <div class="row"><a class="btn" href="#collection">Back to binder</a></div>
  <div class="say" role="status"><p id="sayt"></p></div>
@@ -193,10 +208,10 @@ dialog{background:#0d131f;border:1px solid #c8aa6e80;border-radius:22px;color:va
  <div class="pl" id="players"></div><div id="dgroups" class="stackv"></div>
 </section>
 
-
 </main>
 <nav id="nav"><a href="#scan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M4 16v2a2 2 0 0 0 2 2h2M16 4h2a2 2 0 0 1 2 2v2M16 20h2a2 2 0 0 0 2-2v-2M7 12h10"/></svg>Scan</a><a href="#collection"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 12h8M8 17h5"/></svg>Binder</a><a href="#market"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 6-6 4 4 8-8M17 7h4v4"/></svg>Market</a><a href="#decks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 8-3 8 3-8 3zM4 12l8 3 8-3M4 18l8 3 8-3"/></svg>Decks</a><a href="#vault"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20c0-3.5 3-6 7-6s7 2.5 7 6"/></svg>Vault</a></nav>
 <dialog id="sheet" aria-label="Card details"><div id="shb"></div></dialog>
+<dialog id="zoom" aria-label="Zoomed card image"><img id="zimg" alt="Zoomed card"></dialog>
 <dialog id="dk" aria-label="Deck details"><div id="dkb"></div></dialog>
 <dialog id="de" aria-labelledby="deh"><form id="def"><div class="row" style="justify-content:space-between"><h2 id="deh"></h2><button type="button" id="dec">Cancel</button></div>
 <label>Deck name<input id="dn" required maxlength="60" placeholder="Such as Jayce gear"></label><label>Player<select id="dp"></select></label>
