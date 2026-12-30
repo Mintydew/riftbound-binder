@@ -83,7 +83,7 @@ const rcPending=new Set(),rcMiss=new Set();
 let rcSaveTimer=null;
 function saveRcCache(){clearTimeout(rcSaveTimer);rcSaveTimer=setTimeout(()=>ls('rb-rcimg',Object.fromEntries(rcImgs)),600)}
 function rcCardUrl(id){return`${RC_API}/cards/riftbound/${encodeURIComponent(id.toUpperCase())}`}
-function extractImageUrl(data){if(!data)return null;const item=Array.isArray(data.items)?data.items[0]:(data.card||data);return item?.media?.image_url||item?.images?.large||item?.images?.medium||item?.images?.small||item?.image_url||item?.image||null}
+function extractImageUrl(data){if(!data)return null;const item=Array.isArray(data)?data[0]:(Array.isArray(data.items)?data.items[0]:(data.card||data));return item?.media?.image_url||item?.images?.large||item?.images?.medium||item?.images?.small||item?.image_url||item?.image||null}
 function applyPic(id,url){if(!url)return;for(const x of document.querySelectorAll(`[data-pic="${CSS.escape(id)}"]`))paint(x,url)}
 function fetchRcImage(id){if(!id||id.startsWith('x-')||rcPending.has(id)||rcMiss.has(id))return;rcPending.add(id);fetch(rcCardUrl(id)).then(r=>r.ok?r.json():null).then(data=>{const url=extractImageUrl(data);if(url&&/^https?:\/\//i.test(url)){rcImgs.set(id,url);saveRcCache();applyPic(id,url)}else rcMiss.add(id)}).catch(()=>rcMiss.add(id)).finally(()=>rcPending.delete(id))}
 
