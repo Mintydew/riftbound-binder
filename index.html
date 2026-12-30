@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Rift binder v2</title>
+<meta name="claude:search" content="A Riftbound card scanner and collection vault. Scan cards with a phone photo or live camera on the device, check matches, and add them to a saved collection. Shows market value and 7-day price movers in Australian or US dollars, a ring binder laid out by your own sorting rules, a watchlist, and saved decks for each player. Dark obsidian design with gold and teal.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0a0e17;--ink:#f0e6d2;--soft:#111827;--line:#c8aa6e40;--dim:#a3adbd;--warn:#3a2d0c;--gold:#c8aa6e;--teal:#0ac8b9;--up:#34d399;--down:#fb7185;
+--Fury:#f43f5e;--Calm:#10b981;--Mind:#06b6d4;--Body:#f97316;--Chaos:#a855f7;--Order:#f5b50b;--None:#94a3b8}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:90px}
+h1,h2,h3{font-family:Cinzel,Inter,sans-serif;font-weight:600;line-height:1.1;margin:0}h1{font-size:32px}h2{font-size:24px}h3{font-size:18px}
+p{margin:0;max-width:68ch}.dim{color:var(--dim);font-size:14px}
+button,select,input,textarea,.btn{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 14px}
+button,.btn{cursor:pointer;font-weight:500}.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--Mind);outline-offset:2px}
+main,header{padding-inline:max(16px,calc((100vw - 1080px)/2))}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.stackv{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.scroll{display:flex;gap:8px;overflow-x:auto;padding:3px}.scroll>*{flex:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{padding-top:20px;padding-bottom:16px}header .row{justify-content:space-between;align-items:end}
+#mix{display:flex;height:14px;background:var(--soft)}#mix i{display:block;height:100%}
+main{padding-top:24px}
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px max(8px,env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom));z-index:5}
+nav a{flex:1;max-width:170px;text-align:center;padding:11px 4px;color:var(--dim);text-decoration:none;font-weight:600;border-radius:8px}nav a[aria-current]{background:var(--ink);color:var(--bg)}
+.note{background:var(--warn);padding:12px 14px;border-radius:8px}
+#cover{aspect-ratio:16/8;max-height:340px;width:100%;border-radius:14px;background:var(--soft) center/cover}.shoot{background:var(--soft);border-radius:14px;padding:24px}
+@media(max-width:600px){.shoot{padding:18px}}
+.pr{font-size:14px;font-weight:600}.it .pr{display:flex;flex-wrap:wrap;gap:2px 12px}.pr a{color:inherit;font-weight:500;padding-block:4px}
+.it{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.it.chk{background:var(--warn);padding-inline:10px;border-radius:8px}
+.ph{background-size:cover!important;background-position:center!important;color:transparent!important;text-shadow:none!important}.cd.ph>b,.cd.ph>div{opacity:0}.sw{aspect-ratio:5/7;border-radius:5px;display:grid;place-items:center;color:#fff;font:700 18px Cinzel,sans-serif;text-shadow:0 1px 2px #0008}
+.it b{display:block;font-weight:600;overflow-wrap:anywhere}.it small{display:block;font-size:13px;color:var(--dim)}
+.qty{display:grid;gap:4px}.qty div{display:flex;align-items:center;gap:2px;font-size:13px}.qty button{min-height:38px;width:38px;padding:0}.qty span{width:62px;text-align:center}
+.lnk{border:0;background:none;padding:4px 0;min-height:32px;text-decoration:underline;font-size:14px;margin-right:12px}
+@media(max-width:420px){.it{grid-template-columns:38px minmax(0,1fr) auto;gap:9px}.qty span{width:50px}.qty button{width:34px}}
+.hero{background:var(--ink);color:var(--bg);border-radius:18px;padding:22px 20px 20px;display:grid;gap:14px}.hero h2{font-size:30px}
+.go{display:grid;grid-template-columns:1fr 1fr;gap:10px}.go .btn,.go button{display:flex;align-items:center;justify-content:center;gap:10px;background:transparent;color:inherit;border-color:color-mix(in srgb,var(--bg) 35%,transparent);min-height:52px;border-radius:12px;padding:8px}
+.go .main.main{white-space:normal;grid-column:1/-1;background:var(--bg);color:var(--ink);min-height:72px;font:600 22px Cinzel,Inter,sans-serif}
+#ssum{display:block;font-weight:400}.go .btn,.go button{font-size:15px;white-space:nowrap}#sset{border-color:var(--line)}#sset .stackv{gap:14px}
+@keyframes sweep{0%{top:0}50%{top:calc(100% - 4px)}100%{top:0}}@keyframes pop{0%{transform:scale(.94);opacity:.3}60%{transform:scale(1.02)}100%{transform:none;opacity:1}}
+.sweep{position:absolute;left:0;right:0;top:0;height:4px;background:var(--Order);box-shadow:0 0 14px 3px var(--Order);animation:sweep 1.8s ease-in-out infinite}
+#busy{display:grid;grid-template-columns:96px minmax(0,1fr);gap:16px;align-items:center;background:var(--soft);border-radius:16px;padding:14px}#prev{position:relative;aspect-ratio:5/7;border-radius:9px;overflow:hidden;background:var(--ink) center/cover}
+#pbar{height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin:10px 0 12px}#pbar i{display:block;height:100%;width:0;background:var(--ink);transition:width .25s}
+.last{display:grid;grid-template-columns:112px minmax(0,1fr);gap:16px;align-items:center;border:2px solid var(--Calm);border-radius:16px;padding:14px;animation:pop .32s ease-out}.last.chk{border-color:var(--Order)}.last .sw{font-size:38px;border-radius:9px}.last .row button{padding-inline:12px;font-size:15px}.last h3{font-size:22px;margin:4px 0}.last .m{font:600 24px Cinzel,Inter,sans-serif;margin:6px 0 10px}
+.pill{display:inline-block;border-radius:20px;padding:2px 12px;font-size:14px;font-weight:600;background:var(--Calm);color:#fff}.chk>div>.pill{background:var(--Order);color:#15120f}
+details.rc{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:0}details.rc[open]{padding-bottom:12px}.rc summary{list-style:none;display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0}.rc summary::-webkit-details-marker{display:none}.rc summary b,.rc summary small{display:block}.rc summary small{font-size:13px;font-weight:400;color:var(--dim)}.rc .r{text-align:right}
+.two3{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:4px 24px}
+#qbar{position:fixed;left:0;right:0;bottom:calc(57px + env(safe-area-inset-bottom));z-index:4;background:var(--bg);border-top:1px solid var(--line);padding:10px max(16px,calc((100vw - 1080px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px}#qbar b{display:block;line-height:1.2}#scan.q{padding-bottom:84px}
+#live{position:fixed;inset:0;z-index:20;background:#000;color:#fff}#video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#guide{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);height:min(62%,calc(82vw*1.4));aspect-ratio:5/7;border:3px solid #fff;border-radius:16px;box-shadow:0 0 0 3000px #0009;overflow:hidden}#guide.hit{border:7px solid var(--Calm)}
+.ltop{position:absolute;top:calc(12px + env(safe-area-inset-top));left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;font-weight:600}.ltop button,#snap{background:#fff;color:#111;border:0}
+.lbot{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));left:16px;right:16px;max-width:560px;margin:auto;display:grid;gap:12px;justify-items:center;text-align:center}#camt{font-weight:600;font-size:17px;margin:0}
+#llast{width:100%}#llast .chip{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;background:#fff;color:#111;border-radius:14px;padding:8px 10px;animation:pop .3s ease-out}#llast button{background:#111;color:#fff;border:0}#llast small{display:block;font-size:13px}
+.pg{display:grid;gap:8px;background:light-dark(#24211e,#050505);padding:12px;border-radius:14px;max-width:620px;margin:auto;width:100%}
+.cd{aspect-ratio:5/7;border:0;border-radius:8px;padding:7px;color:#fff;background:var(--c);display:flex;flex-direction:column;justify-content:space-between;text-align:left;position:relative;overflow:hidden;min-height:0;text-shadow:0 1px 2px #0009}
+.cd b{font:700 clamp(18px,5vw,30px)/1 Cinzel,sans-serif}.cd span{font-size:clamp(13px,2.6vw,16px);line-height:1.15;font-weight:600;overflow-wrap:anywhere}.cd small{font-size:13px;line-height:1.2}
+.cd em{position:absolute;top:6px;right:6px;background:#fff;color:#111;border-radius:20px;padding:1px 8px;font:700 13px/1.5 Inter;text-shadow:none}
+.cd.no{background:#ffffff12;box-shadow:inset 0 0 0 1px #ffffff2b}
+.pick{background:var(--ink)!important;color:var(--bg)}
+.sec{padding:22px 0 4px}.bars{display:grid;gap:8px}.bars div{display:grid;grid-template-columns:130px minmax(0,1fr) 74px;gap:10px;align-items:center;font-size:14px}.bars u{display:block;height:12px;background:var(--soft)}.bars u i{display:block;height:100%;background:var(--ink)}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);background:var(--soft);border-radius:12px;padding:4px}.tabs button{border:0;background:none;padding-inline:4px}.tabs .pick{border-radius:9px}
+.bar{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;gap:8px;max-width:620px;width:100%;margin:auto}.bar button{padding:0;font-size:20px}
+.fil{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;background:var(--soft);border-radius:12px;padding:14px}.fil label{display:grid;gap:4px;font-size:14px;font-weight:500}
+.ln{width:100%;display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px 0}.ln b{display:block;font-weight:600}.ln small{display:block;font-size:13px;font-weight:400;color:var(--dim)}.ln .r{text-align:right}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:20px}.big b{display:block;font:600 30px/1.1 Cinzel,Inter,sans-serif}
+.shd{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;align-items:start}.shd .sw{font-size:40px;border-radius:9px}
+.cnt{display:grid;grid-template-columns:minmax(0,1fr) 44px 40px 44px;align-items:center;text-align:center;padding:5px 0}.cnt span{text-align:left}.cnt button{padding:0}
+@media(max-width:600px){#sheet,#dk{margin:auto 0 0;width:100vw;max-width:100vw;border-radius:16px 16px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom))}}
+.say{background:var(--ink);color:var(--bg);border-radius:14px;padding:18px 20px;font:500 19px/1.4 Cinzel,Inter,sans-serif}.say p{max-width:none}
+.sty{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px}
+.sty button{text-align:left;padding:12px 14px;display:grid;grid-template-columns:22px minmax(0,1fr);gap:2px 10px;align-items:center}.sty small{grid-column:2;color:var(--dim);font-weight:400;font-size:14px;line-height:1.35}
+.sty i{width:20px;height:20px;border-radius:50%;border:2px solid var(--dim)}.sty .on{outline:3px solid var(--ink);outline-offset:-2px}.sty .on i{border:6px solid var(--ink)}
+.two2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:28px 36px;align-items:start}
+.ask{display:grid;gap:8px;padding-bottom:18px}.ask b{font-weight:600}.seg{display:flex;flex-wrap:wrap;gap:6px}.seg button{padding-inline:12px}
+.sec2{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.sec2 i{width:16px;height:22px;border-radius:3px}.sec2 small{display:block;color:var(--dim);font-size:13px}
+details{border:1px solid var(--line);border-radius:12px;padding:0 16px}summary{cursor:pointer;font-weight:600;padding:14px 0;min-height:44px}details[open]{padding-bottom:16px}
+.mv{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 0}.mv .row{flex-wrap:nowrap;gap:4px}.mv .row button{width:44px;padding:0}.mv .row .dir{width:auto;padding:0 10px;font-size:14px}.mv i{width:14px;height:20px;border-radius:3px;display:inline-block;vertical-align:-4px;margin-right:8px}
+textarea{width:100%;min-height:190px;resize:vertical}
+dialog{border:0;border-radius:14px;background:var(--bg);color:var(--ink);width:min(560px,calc(100vw - 24px));max-height:88vh;padding:20px}dialog::backdrop{background:#000a}
+dialog form{display:grid;gap:10px}dialog label{display:grid;gap:3px;font-size:14px}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.res{width:100%;display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;text-align:left;align-items:center;margin-top:6px}
+.pl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.pl button{display:grid;text-align:left;padding:12px 14px}.pl b{font:600 30px/1.1 Cinzel,Inter,sans-serif}.pl small{font-size:14px;font-weight:400}.pl .pick small{color:inherit}
+.gh{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:2px solid var(--ink);padding-bottom:4px;margin-top:10px}
+.tag{display:inline-block;border-radius:20px;padding:1px 10px;font-size:13px;font-weight:600;border:1px solid var(--line)}.tag.b{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chkb{display:flex!important;gap:10px;align-items:center;min-height:44px;font-size:16px!important}.chkb input{width:20px;height:20px;min-height:0;flex:none}
+/* Hextech vault look */
+body{background:radial-gradient(900px 500px at 50% -120px,#13263a 0,transparent 70%) no-repeat #070a11;min-height:100vh}
+h1,h2,h3,.hero h2,.last .m,.pl b,.big b,.cd b{font-family:Cinzel,Georgia,serif;font-weight:700}h1{font-size:19px;letter-spacing:.06em;color:var(--gold)}h2{font-size:21px;color:var(--gold)}h3{font-size:16px;color:var(--gold)}
+button,select,input,textarea,.btn{background:#0d131f;border-color:var(--line);border-radius:12px}input::placeholder,textarea::placeholder{color:#7f8b9e}button:hover:not(:disabled),.btn:hover{border-color:var(--teal)}
+.pri,button.pri,#snap,.go .main{background:linear-gradient(90deg,#0ac8b9,#3bdcf0);color:#04131a;border:0;font-weight:700}
+.pick,.tabs .pick,.seg .pick{background:var(--gold)!important;color:#0a0e17;border-color:var(--gold)}.tabs,.fil,#busy{background:#111827cc;border:1px solid var(--line)}
+:focus-visible{outline-color:var(--teal)}a{color:var(--teal)}
+header{position:sticky;top:0;z-index:4;background:#0a0e17e8;border-bottom:1px solid var(--line);padding-block:10px;padding-top:calc(10px + env(safe-area-inset-top))}header .row{flex-wrap:nowrap;align-items:center}
+.brand{display:flex;gap:10px;align-items:center}.brand svg{width:36px;height:36px;border:1px solid var(--gold);border-radius:10px;padding:5px;background:linear-gradient(135deg,#c8aa6e40,#0a0e17 60%,#0ac8b930)}.brand small{display:block;color:var(--teal);font-size:13px;font-weight:600;line-height:1.2}
+#hcur{display:flex;gap:10px;align-items:center;text-align:right;line-height:1.2;padding:5px 12px}#hcur b{display:block;font-size:15px}#hcur small{display:block;color:var(--dim);font-size:13px}#hcur i{font-style:normal;color:var(--gold);font-weight:700;font-size:14px}
+#mix{height:3px;background:#111827}
+nav{background:#0a0e17;border-color:var(--line)}nav a{display:grid;justify-items:center;gap:3px;font-size:13px;font-weight:500;padding:6px 2px;color:#94a3b8}nav a[aria-current]{background:#c8aa6e1f;color:var(--gold)}nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hero{background:linear-gradient(160deg,#16263c,#0d1524 55%,#0a0e17);color:var(--ink);border:1px solid #c8aa6e66;position:relative;overflow:hidden}.hero .btn,.hero button{border-color:var(--line)}.go .btn:not(.main),.go button{background:#0a0e17b0}.hero h2{font-size:24px}
+.go .main.main{font:700 19px Inter,sans-serif;color:#04131a;background:linear-gradient(90deg,#0ac8b9,#3bdcf0);border:0}
+.panel,.gl{background:#0d131fd9;border:1px solid var(--line);border-radius:18px;padding:16px}
+.sweep{background:linear-gradient(90deg,transparent,var(--teal),transparent);box-shadow:0 0 12px var(--teal);height:3px}
+.last{background:#0d131fd9;border:1px solid var(--teal)}.last.chk{border-color:var(--gold)}.pill{background:#0ac8b926;color:var(--teal);border:1px solid #0ac8b980}.chk>div>.pill{background:#c8aa6e26;color:var(--gold);border:1px solid var(--gold)}.last h3{color:#fff}.last .m{color:var(--gold)}
+.note{color:#fbe7b0;border:1px solid #c8aa6e66}#qbar{background:#0a0e17;border-color:var(--line);bottom:calc(67px + env(safe-area-inset-bottom))}
+.sw{border:1px solid var(--line);color:#fff;font-family:Cinzel,serif}.art{position:relative;aspect-ratio:240/330;border-radius:12px;overflow:hidden;background:#0a0e17}.art svg{display:block;width:100%;height:100%}.art.ph>svg{opacity:0}
+.foil::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 18%,#0ac8b944 32%,#c8aa6e66 48%,#9d4edd55 62%,transparent 80%) 0 50%/250% 250%;mix-blend-mode:color-dodge;pointer-events:none;animation:foil 4.5s ease-in-out infinite}@keyframes foil{50%{background-position:100% 50%}}
+.pg{background:linear-gradient(145deg,#1b1f2a,#121620 50%,#0a0d14);border:2px solid #c8aa6e66;border-radius:22px;padding:14px 12px 14px 30px;position:relative}
+.rings{position:absolute;left:7px;top:34px;bottom:34px;display:flex;flex-direction:column;justify-content:space-between}.rings i{width:17px;height:12px;border-radius:9px;background:linear-gradient(90deg,#4b5563,#e5e7eb 35%,#9ca3af 65%,#374151)}
+.cd{aspect-ratio:240/330;padding:0;border:1px solid #c8aa6e73;background:#0a0e17;border-radius:10px;display:block;min-height:0}.cd .art{border-radius:9px;height:100%}.cd .art::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(135deg,#ffffff24,#ffffff05 38%,transparent 50%,#ffffff0f);pointer-events:none}.cd em{z-index:2;background:var(--teal);color:#04131a}.cd.no{border:1px dashed #c8aa6e33;background:#0006;box-shadow:none}
+.ln,.rc summary{border-color:#c8aa6e26}.ln{background:none}.ln:hover{background:#ffffff08}.ln .r small.up,.up{color:var(--up)!important}.ln .r small.dn,.dn{color:var(--down)!important}
+.bars u{background:#1e293b;border-radius:9px;overflow:hidden}.bars u i{background:linear-gradient(90deg,var(--teal),var(--gold));border-radius:9px}#pbar{background:#1e293b}#pbar i{background:linear-gradient(90deg,var(--teal),var(--gold))}
+dialog{background:#0d131f;border:1px solid #c8aa6e80;border-radius:22px;color:var(--ink)}dialog::backdrop{background:#000c}.shd .art,.last .art{width:100%}
+.say{background:linear-gradient(135deg,#16263c,#0d1524);color:var(--ink);border:1px solid #c8aa6e66;font:500 16px/1.5 Inter,sans-serif}.sty .on{outline:2px solid var(--teal);background:#0ac8b914}.sty .on i{border-color:var(--teal)}
+.pl .pick b{color:#0a0e17}.pl b{color:var(--gold)}.tag{border-color:#94a3b880;color:#cbd5e1}.tag.b{background:#0ac8b926;color:var(--teal);border-color:#0ac8b980}.gh{border-color:#c8aa6e80}
+.strip{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}.strip button{flex:0 0 112px;padding:8px;text-align:left;border-radius:16px;background:#0d131fd9;font-size:14px;line-height:1.3}.strip b{display:block;margin-top:7px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.strip small{color:var(--gold);font-size:13px;font-weight:600}
+.val{background:linear-gradient(145deg,#1a2a42,#0e1525 55%,#0a0e17);border:1px solid #c8aa6e80;border-radius:22px;padding:20px}.val b.v{display:block;font:700 34px/1.15 Cinzel,Georgia,serif;color:#fff;margin:4px 0 6px}
+.st3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;text-align:center}.st3 div{background:#0d131fd9;border:1px solid var(--line);border-radius:16px;padding:12px 6px;font-size:13px;color:var(--dim)}.st3 b{display:block;font-size:18px;color:#fff}
+.opt{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:14px 0;min-height:60px}.opt small{display:block;color:var(--dim);font-weight:400}.opt i{font-style:normal;color:var(--teal);font-weight:700}
+.dom{display:inline-block;border-radius:20px;padding:1px 10px;font-size:13px;font-weight:600;border:1px solid var(--c);color:var(--c);margin:4px 6px 0 0}.hand{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.brd{display:flex;height:12px;border-radius:9px;overflow:hidden;margin:12px 0 8px;gap:2px}.brd i{display:block}.ln.tr{grid-template-columns:22px 42px minmax(0,1fr) auto;gap:10px}.rk{color:var(--gold);font-family:Cinzel,serif}.mvb{display:block;height:5px;margin-top:6px}.mvb i{display:block;height:100%;border-radius:9px}.sett{width:100%;border-collapse:collapse;margin-top:8px;font-size:15px}.sett th{font-size:13px;color:var(--dim);font-weight:500}.sett td,.sett th{text-align:right;padding:7px 0;border-bottom:1px solid #c8aa6e26}.sett td:first-child,.sett th:first-child{text-align:left}.sett small{font-size:15px;font-weight:600}.tabs button{font-size:15px}.vers{display:flex;gap:8px;overflow-x:auto;padding:8px 2px}.vers button{flex:none;text-align:left;font-size:14px;line-height:1.3;padding:8px 12px}.vers small{display:block;font-size:13px;color:var(--dim)}.vers .pick small{color:#0a0e17}#tilt{transition:transform .12s ease-out;max-width:230px;margin:auto}.stage{perspective:1000px}
+@media(max-width:600px){#sheet,#dk{border-radius:22px 22px 0 0;border-width:1px 0 0}}
+
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs"></defs></svg>
+<header><div class="row"><div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="#c8aa6e" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="M12 22V12L4 7M12 12l8-5" stroke="#0ac8b9"/><circle cx="12" cy="12" r="2.2" fill="#c8aa6e" stroke="none"/></svg><div><h1>RIFT BINDER V2</h1><small id="tot">Loading…</small></div></div><button id="hcur" aria-label="Switch currency"><span><small>Vault value</small><b id="hval">–</b></span><i id="hcl">AUD</i></button></div></header>
+<div id="mix" role="img" aria-label="Your cards by domain"></div>
+<main class="stackv">
+<p class="note" id="msg" role="status" hidden></p>
+<section id="scan" class="stackv">
+ <div id="cover" role="img" aria-label="Your cover photo" hidden></div>
+ <div class="hero"><h2>Scan your cards</h2><p class="dim">Hold up one card at a time and each match is added to your list.</p>
+  <div class="go"><button id="cam" class="main"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M4 12h16"/></svg><span id="camb">Live camera</span></button>
+  <label class="btn" id="shotl" tabindex="0" role="button"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5A1.5 1.5 0 0 1 4.5 7H7l1.5-2.5h7L17 7h2.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.6"/></svg><span id="shott">Take a photo</span><input id="shot" type="file" accept="image/*" capture="environment" hidden></label>
+  <label class="btn" id="pickl" tabindex="0" role="button"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m4 18 5.5-5 3.5 3 3-2.5 4.5 4"/></svg>Choose photos<input id="pick" type="file" accept="image/*" multiple hidden></label></div></div>
+ <div id="busy" hidden><div id="prev"><i class="sweep"></i></div><div><strong id="busyt" role="status"></strong><div id="pbar"><i></i></div><button id="stop">Stop</button></div></div>
+ <div id="last" aria-live="polite"></div>
+ <div id="miss" class="note" hidden><p id="misst"></p><button id="missadd" style="margin-top:8px">Add a card by name</button></div>
+ <div id="review" class="stackv" hidden><div class="row" style="justify-content:space-between"><h2 id="revh"></h2><button class="lnk" id="clear" style="margin:0">Discard all</button></div><div id="revl"></div></div>
+ <div id="qbar" hidden><span><b id="qn"></b><small class="dim" id="revp"></small></span><button class="pri" id="add">Add to collection</button></div>
+ <div id="away" class="stackv" hidden><div class="row" style="justify-content:space-between"><h2>Put these away</h2><button id="undo">Undo add</button></div><div id="awayl"></div></div>
+ <div id="recent" hidden><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3>Recent scans</h3><a href="#collection" class="lnk">Open binder</a></div><div class="strip" id="recl"></div></div>
+ <details id="sset"><summary>Scan settings <span class="dim" id="ssum"></span></summary><div class="stackv">
+  <label id="gridl" class="ask" style="padding:0"><b>Cards in each photo</b><select id="grid" style="max-width:240px"><option value="1x1" selected>1 card</option><option value="2x2">4 cards, 2 by 2</option><option value="3x3">9 cards, 3 by 3</option></select></label>
+  <label class="chkb"><input type="checkbox" id="snd" checked>Play a sound when a card scans</label>
+  <div class="row"><label class="btn" tabindex="0" role="button" id="covl"><span id="covt">Add a cover photo</span><input id="cov" type="file" accept="image/*" hidden></label><button id="covx" hidden>Remove cover</button></div></div></details>
+ <div class="stackv"><h3>Other ways to add</h3><div class="row"><button id="manual">Add a card by name</button><label class="btn" tabindex="0" role="button" id="impl">Import CSV<input id="imp" type="file" accept=".csv,text/csv,text/plain" hidden></label></div></div>
+ <div id="live" hidden role="dialog" aria-label="Live camera"><video id="video" playsinline muted></video><div id="guide"><i class="sweep"></i></div><div class="ltop"><span id="lcount"></span><button id="camoff">Done</button></div><div class="lbot"><p id="camt" role="status"></p><div id="llast"></div><button id="snap">Capture</button></div></div>
+</section>
+
+<section id="collection" class="stackv" hidden>
+ <div class="row" style="justify-content:space-between"><h2>Binder</h2><a class="btn" href="#sorting">Sorting style</a></div>
+ <div class="tabs" style="grid-template-columns:1fr 1fr" id="where" role="group" aria-label="Collection view"><button data-v="binder">Binder</button><button data-v="cards">Cards</button></div>
+ <div id="v-binder" class="stackv"></div>
+ <div id="v-cards" class="stackv">
+  <div class="row" style="flex-wrap:nowrap"><input id="q" type="search" placeholder="Search name, tag or number" aria-label="Search cards" style="flex:1"><button id="fbtn" aria-expanded="false" aria-controls="fbox">Filter</button></div>
+  <div id="fbox" class="fil" hidden><label>Show<select id="fown"><option value="1">My cards</option><option value="0">Missing cards</option><option value="">Every card</option></select></label><label>Stored in<select id="fwhere"><option value="">Anywhere</option><option value="B">Binder</option><option value="X">Box</option><option value="S">Spares</option></select></label><label>Set<select id="fset"></select></label><label>Domain<select id="fdom"></select></label><label>Order<select id="fsort"><option value="">My sorting style</option><option value="price">Highest price</option><option value="qty">Most copies</option><option value="name">Name</option></select></label></div>
+  <div class="row" style="justify-content:space-between"><p class="dim" id="ccount" role="status"></p><button class="lnk" id="fclear" hidden>Clear filters</button></div>
+  <div id="clist"></div>
+ </div>
+</section>
+<section id="market" class="stackv" hidden>
+ <div class="val"><span class="dim">Vault value</span><b class="v" id="mval"></b><span id="mchg"></span><p class="dim" id="worth" style="margin-top:10px"></p></div>
+ <div class="tabs" id="mtabs" style="grid-template-columns:repeat(4,auto)" role="group" aria-label="Market list"><button data-t="trend">Trends</button><button data-t="up">Gainers</button><button data-t="down">Losers</button><button data-t="wish">Watchlist</button></div>
+ <label class="chkb"><input type="checkbox" id="mine">Only cards I own</label>
+ <div id="mlist"></div><p class="dim" id="mnote"></p><a class="btn" id="mrc" style="justify-self:start" href="https://riftcompare.com/movers" target="_blank" rel="noopener">See movers on RiftCompare</a>
+</section>
+<section id="vault" class="stackv" hidden>
+ <h2>Vault</h2><div class="st3" id="nums"></div>
+ <div class="panel"><h3>Most valuable</h3><div id="topc"></div></div>
+ <div class="panel stackv"><h3>Set completion</h3><div class="bars" id="prog"></div><p class="dim">Base cards only, without alternate arts and showcase printings.</p></div>
+ <div class="panel" style="padding-block:4px"><button class="opt" data-go="sorting"><span>Sorting style<small>How your binder, box and spares are arranged</small></span><i>Open</i></button>
+ <button class="opt" id="vcur"><span>Currency<small id="fxt"></small></span><i id="vcl"></i></button>
+ <button class="opt" id="exp"><span>Export CSV<small>Your whole collection, with prices and locations</small></span><i>Export</i></button>
+ <label class="opt" tabindex="0" role="button" id="impl2" style="cursor:pointer"><span>Import CSV<small>From another app or a backup</small></span><i>Choose</i><input id="imp2" type="file" accept=".csv,text/csv,text/plain" hidden></label>
+ <label class="opt" style="cursor:pointer"><span>Show my own card photos<small>Visible only to you. Scan a card again to replace its photo</small></span><input type="checkbox" id="pics" style="min-height:0;width:22px;height:22px" checked></label></div>
+ <p class="dim"><span id="prt"></span> Market prices come from TCGplayer through <a href="https://tcgcsv.com" target="_blank" rel="noopener">tcgcsv.com</a> and refresh daily.</p>
+</section>
+
+
+<section id="sorting" class="stackv" hidden>
+ <div class="row"><a class="btn" href="#collection">Back to binder</a></div>
+ <div class="say" role="status"><p id="sayt"></p></div>
+ <div class="row"><button id="sback" disabled>Undo change</button><button id="sreset">Reset to default</button></div>
+ <h2>Pick a style</h2><div class="sty" id="pre"></div>
+ <div class="two2"><div><h2 style="margin-bottom:14px">Set up your binder</h2><div id="opts"></div></div>
+ <div><h2>What you'll get</h2><p class="dim" id="landt" style="margin-top:4px"></p><div id="land"></div></div></div>
+ <details id="fine"><summary>Fine-tune the order</summary><div class="two2">
+  <div><h3>Sort rules</h3><p class="dim">The first rule matters most. Later rules break ties.</p><div id="lvs"></div><select id="addl" aria-label="Add a sort rule" style="margin-top:8px"></select></div>
+  <div><h3>Domain order</h3><div id="od"></div></div><div><h3>Card type order</h3><div id="ot"></div></div></div></details>
+</section>
+<section id="decks" class="stackv" hidden>
+ <div class="row" style="justify-content:space-between"><h2>Decks</h2><div class="row"><button id="addp">Add player</button><button class="pri" id="addd">New deck</button></div></div>
+ <div class="pl" id="players"></div><div id="dgroups" class="stackv"></div>
+</section>
+
+
+</main>
+<nav id="nav"><a href="#scan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M4 16v2a2 2 0 0 0 2 2h2M16 4h2a2 2 0 0 1 2 2v2M16 20h2a2 2 0 0 0 2-2v-2M7 12h10"/></svg>Scan</a><a href="#collection"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 12h8M8 17h5"/></svg>Binder</a><a href="#market"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 6-6 4 4 8-8M17 7h4v4"/></svg>Market</a><a href="#decks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 8-3 8 3-8 3zM4 12l8 3 8-3M4 18l8 3 8-3"/></svg>Decks</a><a href="#vault"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20c0-3.5 3-6 7-6s7 2.5 7 6"/></svg>Vault</a></nav>
+<dialog id="sheet" aria-label="Card details"><div id="shb"></div></dialog>
+<dialog id="dk" aria-label="Deck details"><div id="dkb"></div></dialog>
+<dialog id="de" aria-labelledby="deh"><form id="def"><div class="row" style="justify-content:space-between"><h2 id="deh"></h2><button type="button" id="dec">Cancel</button></div>
+<label>Deck name<input id="dn" required maxlength="60" placeholder="Such as Jayce gear"></label><label>Player<select id="dp"></select></label>
+<label class="chkb"><input type="checkbox" id="db" checked>This deck is built</label><label class="chkb"><input type="checkbox" id="dm" checked>It uses cards from my collection</label>
+<label>Decklist<textarea id="dt" placeholder="1 Jayce, Defender of Tomorrow&#10;3 Viktor, Innovator&#10;12 Mind Rune"></textarea></label><p class="dim" id="dst" role="status"></p><button class="pri">Save deck</button></form></dialog>
+<dialog id="pe" aria-labelledby="peh"><form id="pef"><div class="row" style="justify-content:space-between"><h2 id="peh"></h2><button type="button" id="pec">Cancel</button></div><label>Name<input id="pn" required maxlength="40"></label><p class="dim" id="pw"></p><div class="row"><button class="pri">Save player</button><button type="button" id="pd">Delete player</button></div></form></dialog>
+<dialog id="dlg"><div class="stackv"><div class="row" style="justify-content:space-between"><h2 id="dh"></h2><button id="dx">Close</button></div>
+<div id="dfind"><input id="dq" type="search" placeholder="Card name or number" aria-label="Card name or number" style="width:100%"><div id="dr"></div><button class="lnk" id="dnew">It isn't listed. Enter it myself</button></div>
+<form id="df" hidden><label>Name<input id="xn" required></label><div class="two"><label>Number, such as VEN-139<input id="xc"></label><label>Type<select id="xt"></select></label><label>Domain<select id="xd1"></select></label><label>Second domain<select id="xd2"></select></label><label>Energy cost<input id="xe" type="number" min="0" max="20"></label><label>Rarity<select id="xr"></select></label></div><button class="pri">Save card</button></form></div></dialog>
+<script src="scan.js"></script><script src="app.js"></script>
+</body></html>
