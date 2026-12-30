@@ -102,8 +102,19 @@ async function fetchRcImage(id){
   }catch{rcMiss.add(id)}
   finally{rcPending.delete(id)}
 }
+function preloadPage(pIndex){
+  const p=lay?.pages?.[pIndex];
+  if(!p||!showPics)return;
+  for(const e of p.it){
+    const id=e.c.id;
+    const url=rcImgs.get(id)||tcgImages?.[String(id).toUpperCase()];
+    if(url){const i=new Image();i.src=url}
+    else fetchRcImage(id);
+  }
+}
 
 const paint=(e,s)=>{e.classList.add('ph');e.style.backgroundImage=`url("${s}")`};
+const hiResUrl=u=>u?u.replace(/_200w(\.\w+)$/i,'_in_1000x1000$1'):u;
 function hydrate(){if(!showPics)return;for(const e of document.querySelectorAll('[data-pic]:not(.ph)')){const id=e.dataset.pic,s=pics.get(id)||queue.find(q=>q.c.id===id)?.pic;
   if(okPic(s)){paint(e,s);continue}
   const cached=rcImgs.get(id);if(cached){paint(e,cached);continue}
@@ -209,7 +220,9 @@ function drawBinder(){const n=a=>a.reduce((s,e)=>s+e.q,0);page=Math.max(0,Math.m
  $('v-binder').innerHTML=`${lay.secs.length>1?`<label class="ask" style="padding:0;max-width:620px;width:100%;margin:auto"><span class="dim">Jump to a section</span><select id="jump">${lay.secs.map((s,i)=>`<option value="${s.p}" ${s.s===cur?'selected':''}>${esc(s.s)} (${s.n})</option>`).join('')}</select></label>`:''}
  <div class="bar"><button data-p="${page-1}" ${page?'':'disabled'} aria-label="Previous page">←</button><strong style="text-align:center;align-self:center">Page ${page+1} of ${lay.pages.length}</strong><button data-p="${page+1}" ${page+1<lay.pages.length?'':'disabled'} aria-label="Next page">→</button></div>
  <div class="pg" style="grid-template-columns:repeat(${w},minmax(0,1fr))"><div class="rings" aria-hidden="true"><i></i><i></i><i></i><i></i></div>${Array.from({length:cfg.pockets},(_,i)=>{const e=p.it[i];return e?`<button class="cd" aria-label="${esc(e.c.n)}, ${e.q}" data-open="${esc(e.c.id)}">${art(e.c)}${e.q>1?`<em>×${e.q}</em>`:''}</button>`:'<div class="cd no"></div>'}).join('')}</div>
-${rest?`<div style="text-align:center">${rest}</div>`:''}`}
+${rest?`<div style="text-align:center">${rest}</div>`:''}`;
+ preloadPage(page+1);
+ preloadPage(page-1);}
 function drawCards(){const W=$('fwhere').value,O=W?'1':$('fown').value,S=$('fsort').value,nf=[W,$('fset').value,$('fdom').value,S,$('fown').value!=='1'].filter(Boolean).length;
  let l=W?(W==='B'?lay.B:W==='X'?lay.X:lay.S).map(e=>e.c):[...cards.values()].filter(c=>O===''||own.has(c.id)===(O==='1'));l=l.filter(hits).sort(S==='price'?(a,b)=>best(b)-best(a)||cmp(a,b):S==='qty'?(a,b)=>qty(b.id)-qty(a.id)||cmp(a,b):S==='name'?(a,b)=>a.n.localeCompare(b.n):cmp);
  $('fbtn').textContent=nf?`Filter (${nf})`:'Filter';$('fclear').hidden=!nf&&!$('q').value;$('ccount').textContent=`${plural(l.length,'different card')}${W==='S'?' in spares':W==='X'?' in your box':W==='B'?' in your binder':O==='1'?' you own':O==='0'?' missing':''}`;
@@ -244,7 +257,9 @@ function sheet(id){const c=cards.get(id);if(!c){$('sheet').close();return}openId
  ${own.has(id)?`<p><b>${esc(spot(id))}</b><br><span class="dim">${esc(lay.at.get(id)?.s||'')}${lay.at.get(id)?.prev?', after '+esc(lay.at.get(id).prev):''}${lay.sp.has(id)?`. ${lay.sp.get(id)} in spares`:''}</span></p>`:''}
  ${(u=>u.length?`<p class="dim">In built decks: ${esc(u.join(', '))}</p>`:'')([...decks.values()].filter(d=>d.built&&d.mine).map(d=>[d,parseList(d.list).l.find(w=>w.k===norm(c.n))]).filter(x=>x[1]).map(([d,w])=>`${d.name} (${w.q})`))}
  <div>${ct('n','Normal copies',o.n)}${ct('f','Foil copies',o.f)}</div>
- <div class="row"><a class="btn" href="${esc(tcgUrl(c))}" target="_blank" rel="noopener">TCGplayer</a><a class="btn" href="${esc(rcUrl(c))}" target="_blank" rel="noopener">RiftCompare</a><button data-w="1" aria-pressed="${cfg.wish.includes(id)}" class="${cfg.wish.includes(id)?'pick':''}">${cfg.wish.includes(id)?'Watching':'Watch'}</button>${own.has(id)||cfg.wish.includes(id)?`<label class="btn" tabindex="0" role="button">${pics.has(id)?'Change photo':'Add my photo'}<input type="file" id="shp" accept="image/*" hidden></label>${pics.has(id)?'<button data-np="1">Remove photo</button>':''}`:''}${c.own?'<button data-edit="1">Edit details</button>':''}<button class="pri" data-x="1" style="margin-left:auto">Done</button></div></div>`;$('tart').classList.toggle('foil',o.f>0||!!c.v);if(!$('sheet').open)$('sheet').showModal();hydrate()}
+ <div class="row"><a class="btn" href="${esc(tcgUrl(c))}" target="_blank" rel="noopener">TCGplayer</a><a class="btn" href="${esc(rcUrl(c))}" target="_blank" rel="noopener">RiftCompare</a><button data-w="1" aria-pressed="${cfg.wish.includes(id)}" class="${cfg.wish.includes(id)?'pick':''}">${cfg.wish.includes(id)?'Watching':'Watch'}</button>${own.has(id)||cfg.wish.includes(id)?`<label class="btn" tabindex="0" role="button">${pics.has(id)?'Change photo':'Add my photo'}<input type="file" id="shp" accept="image/*" hidden></label>${pics.has(id)?'<button data-np="1">Remove photo</button>':''}`:''}${c.own?'<button data-edit="1">Edit details</button>':''}<button class="pri" data-x="1" style="margin-left:auto">Done</button></div></div>`;$('tart').classList.toggle('foil',o.f>0||!!c.v);if(!$('sheet').open)$('sheet').showModal();hydrate();
+ const hi=hiResUrl(rcImgs.get(id)||tcgImages?.[String(id).toUpperCase()]);
+ if(hi&&!pics.has(id)&&$('tart'))$('tart').style.backgroundImage=`url("${hi}")`;}
 const isPre=p=>p.k.length===cfg.levels.length&&p.k.every((k,i)=>cfg.levels[i].k===k&&cfg.levels[i].d===(p.rev&&!i?-1:1));
 const LOW={domain:'domain',type:'card type',cost:'energy cost',name:'name',rarity:'rarity',set:'set',number:'collector number',tag:'champion or region',might:'might',version:'normal or special art',qty:'copies owned'};
 const list=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a.at(-1);
@@ -343,72 +358,4 @@ $('last').onclick=$('llast').onclick=$('revl').onclick=e=>{const b=e.target.clos
 $('clear').onclick=()=>{if(!queue.length)return;const old=queue;queue=[];lastId=null;drawQueue();say('Scanned cards discarded. ');const b=document.createElement('button');b.textContent='Undo';b.style.marginLeft='8px';b.onclick=()=>{queue=old;say('');drawQueue()};$('msg').append(b)};
 $('add').onclick=()=>{batch=[];for(const q of queue){if(!(q.n+q.f))continue;if(!cards.has(q.c.id))cards.set(q.c.id,q.c);const o=own.get(q.c.id)||{n:0,f:0};setOwn(q.c.id,o.n+q.n,o.f+q.f);batch.push({id:q.c.id,n:q.n,f:q.f});savePic(q.c.id,q.pic)}queue=[];lastId=null;openQ.clear();say('');draw();$('away').scrollIntoView({block:'start'})};
 $('undo').onclick=()=>{for(const b of batch){const o=own.get(b.id);if(o)setOwn(b.id,o.n-b.n,o.f-b.f)}batch=null;draw()};
-$('manual').onclick=()=>ask('Add a card',c=>{enqueue({c,why:''},1,0);drawQueue()});
-$('where').onclick=e=>{const v=e.target.closest('[data-v]')?.dataset.v;if(v){view=v;shown=60;drawCol()}};
-$('mtabs').onclick=e=>{const t=e.target.dataset.t;if(t){mt=t;drawMarket()}};$('mine').onchange=drawMarket;
-for(const s of['market','vault','recent'])$(s).addEventListener('click',e=>{const D=e.target.closest('button')?.dataset;if(D?.open)sheet(D.open);else if(D?.go)location.hash=D.go});
-$('collection').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const D=b.dataset;
- if(D.open)sheet(D.open);else if(D.go)location.hash=D.go;else if(D.p){page=+D.p;drawCol()}else if(D.more){shown+=60;drawCol()}
- else if(D.in){clearF();$('fwhere').value=D.in;view='cards';drawCol()}else if(D.every){$('fown').value='';drawCol()}});
-$('v-binder').addEventListener('change',e=>{if(e.target.id==='jump'){page=+e.target.value;drawCol();$('jump')?.focus()}});
-const clearF=()=>{for(const i of['q','fset','fdom','fwhere','fsort'])$(i).value='';$('fown').value='1';shown=60};
-$('fclear').onclick=()=>{clearF();drawCol()};
-$('fbtn').onclick=()=>{const h=$('fbox').hidden=!$('fbox').hidden;$('fbtn').setAttribute('aria-expanded',!h)};
-for(const i of['q','fset','fdom','fown','fwhere','fsort'])$(i).addEventListener('input',()=>{shown=60;if(i==='fown'&&$('fown').value!=='1')$('fwhere').value='';if(i==='fwhere'&&$('fwhere').value)$('fown').value='1';drawCol()});
-$('sheet').addEventListener('pointermove',e=>{const s=e.target.closest('.stage'),t=$('tilt');if(!t)return;if(!s||matchMedia('(prefers-reduced-motion:reduce)').matches){t.style.transform='';return}const q=s.getBoundingClientRect(),x=(e.clientX-q.left)/q.width-.5,y=(e.clientY-q.top)/q.height-.5;t.style.transform=`rotateY(${x*24}deg) rotateX(${-y*20}deg)`});
-for(const ev of['pointerleave','pointerup','pointercancel'])$('sheet').addEventListener(ev,()=>{const t=$('tilt');if(t)t.style.transform=''});
-$('sheet').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('label.btn')){e.preventDefault();$('shp').click()}});
-$('sheet').addEventListener('change',async e=>{if(e.target.id!=='shp'||!e.target.files[0])return;const id=openId;try{const b=await createImageBitmap(e.target.files[0]);savePic(id,thumb(b,0,0,b.width,b.height));showPics=true;$('pics').checked=true;ls('rb-pics',true);draw();if($('sheet').open&&openId===id)sheet(id)}catch{$('sheet').close();say("That picture couldn't be read. Try a JPEG or PNG.")}});
-$('sheet').onclick=e=>{if(e.target===$('sheet')){$('sheet').close();return}const b=e.target.closest('button');if(!b)return;const D=b.dataset;if(D.x){$('sheet').close();return}if(D.np){dropPic(openId);draw();sheet(openId);return}if(D.w){if(!ready)return;cfg.wish=cfg.wish.includes(openId)?cfg.wish.filter(i=>i!==openId):[...cfg.wish,openId];saveCfg();draw();sheet(openId);return}
- if(D.s){if(!ready)return;const o={...(own.get(openId)||{n:0,f:0})};bump(o,D.s);setOwn(openId,o.n,o.f);draw();sheet(openId);($('sheet').querySelector(`[data-s="${D.s}"]:not(:disabled)`)||$('sheet').querySelector('[data-x]')).focus()}
- if(D.edit){const old=cards.get(openId);$('sheet').close();ask('Edit card',c=>{const o=own.get(old.id)||{n:0,f:0},t=c.id!==old.id&&own.get(c.id)||{n:0,f:0};if(c.id!==old.id){setOwn(old.id,0,0);cards.delete(old.id)}if(!cat.some(x=>x.id===c.id))cards.set(c.id,c);setOwn(c.id,o.n+t.n,o.f+t.f);draw()},old)}};
-const chg=()=>{page=0;draw();if(ready)saveCfg()};
-const snap=()=>{const{deck,wish,...x}=cfg;return JSON.stringify(x)};
-$('sorting').onclick=e=>{const b=e.target.closest('button');if(!b)return;const D=b.dataset,L=cfg.levels,was=snap();
- if(D.open){$('fine').open=true;$('fine').scrollIntoView({block:'start'});return}
- if(D.jump){view='binder';page=+D.jump;const p=page;location.hash='collection';page=p;return}
- if(D.all){allSec=!allSec;drawSort();return}
- if(b.id==='sback'){takeCfg({...JSON.parse(hist.pop()),deck:cfg.deck,wish:cfg.wish});chg();return}
- if(b.id==='sreset')cfg={...structuredClone(DEF),deck:cfg.deck,wish:cfg.wish};
- else if(D.pre){const p=PRE[D.pre];cfg.levels=p.k.map((k,i)=>({k,d:p.rev&&!i?-1:1}));cfg.sec=p.s||2}
- else if(D.o)cfg[D.o]=D.o==='newPage'?D.val==='true':D.o==='dual'?D.val:+D.val;
- else if(D.dir)L[D.dir].d*=-1;else if(D.del){L.splice(D.del,1);cfg.sec=Math.min(cfg.sec,L.length)}
- else if(D.mv){const[k,i,d]=D.mv.split(':'),a=[...cfg[k]],j=+i+ +d;[a[i],a[j]]=[a[j],a[i]];cfg[k]=a}else return;
- const key=['pre','o','dir','del','mv'].find(k=>D[k]!==undefined),sel=key&&`[data-${key}="${D[key]}"]${D.val!==undefined?`[data-val="${D.val}"]`:''}`;
- if(snap()!==was){hist.push(was);hist=hist.slice(-20)}chg();if(sel)$('sorting').querySelector(sel)?.focus({preventScroll:true})};
-$('addl').onchange=()=>{if($('addl').value){hist.push(snap());cfg.levels.push({k:$('addl').value,d:1});chg()}};
-$('addd').onclick=()=>editDeck();$('addp').onclick=()=>editPlayer();$('dec').onclick=()=>$('de').close();$('pec').onclick=()=>$('pe').close();
-$('players').onclick=e=>{const w=e.target.closest('[data-who]')?.dataset.who;if(w){who=who===w?'':w;drawDeck()}};
-$('dgroups').onclick=e=>{const D=e.target.closest('button')?.dataset;if(D?.dk){sure=false;deckSheet(D.dk)}else if(D?.pe)editPlayer(players.find(p=>p.id===D.pe))};
-$('def').oninput=e=>{if(e.target.id==='dt')listNote();if(!dEdit)ls('rb-draft',form())};
-$('def').onsubmit=e=>{e.preventDefault();const f=form();if(!f.name)return;const id=dEdit||uid();putDeck({id,...f});if(!dEdit){ls('rb-draft',null);if(cfg.deck){cfg.deck='';saveCfg()}}$('de').close();if(who&&who!==f.player)who='';draw();if(dEdit)deckSheet(id)};
-$('pef').onsubmit=e=>{e.preventDefault();const n=$('pn').value.trim();if(!n)return;if(pEdit)players=players.map(p=>p.id===pEdit?{...p,name:n}:p);else players=[...players,{id:uid(),name:n}];putPlayers();$('pe').close();draw()};
-$('pd').onclick=()=>{players=players.filter(p=>p.id!==pEdit);putPlayers();$('pe').close();draw()};
-$('dk').onclick=async e=>{if(e.target===$('dk')){$('dk').close();return}const a=e.target.closest('[data-a]')?.dataset.a,d=decks.get(dOpen);if(!a||!d)return;
- if(a==='hand'){const P=[];for(const w of status(d).L)if(w.c&&!['Legend','Rune','Battlefield'].includes(w.c.t))for(let i=0;i<w.q;i++)P.push(w.c);for(let i=P.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[P[i],P[j]]=[P[j],P[i]]}
-  $('hand').innerHTML=`<div class="hand">${P.slice(0,4).map(c=>art(c)).join('')}</div><p class="dim" style="margin-top:8px">Four random cards from the main deck. Tap Sample hand to draw again.</p>`;hydrate();return}
- if(a==='x')$('dk').close();if(a==='edit'){$('dk').close();editDeck(d)}
- if(a==='built'){putDeck({...d,built:!d.built});draw();deckSheet(d.id)}
- if(a==='del'){if(!sure){sure=true;deckSheet(d.id);$('dk').querySelector('[data-a=del]').focus();return}sure=false;decks.delete(d.id);put('deck-'+d.id,null);$('dk').close();draw()}
- if(a==='copy'){const t=status(d).L.filter(w=>w.buy).map(w=>`${w.buy} ${w.n}`).join('\n');try{await navigator.clipboard.writeText(t);$('dkm').textContent='Missing cards copied.'}catch{$('dkm').textContent=t}}};
-
-/* CSV */
-function csv(t){const R=[[]];let v='',q=false;t=t.replace(/^\ufeff/,'');const sep=(t.split('\n')[0].match(/;/g)||[]).length>(t.split('\n')[0].match(/,/g)||[]).length?';':',';
- for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){v+='"';i++}else q=false}else v+=c}else if(c==='"')q=true;else if(c===sep){R.at(-1).push(v);v=''}else if(c==='\n'){R.at(-1).push(v.trim());v='';R.push([])}else v+=c}R.at(-1).push(v);return R.filter(r=>r.some(x=>x.trim()))}
-const importCsv=async([f])=>{const R=csv(await f.text()),H=(R.shift()||[]).map(norm),at=(...w)=>H.findIndex(h=>w.includes(h));
- const n=at('name','cardname','card','productname'),k=at('code','cardcode','publiccode','id','cardid','cardnumber','number','collectornumber'),s=at('setcode','set','setname'),q=at('quantity','qty','count','amount','owned','totalquantity'),nn=at('normal','normalquantity','nonfoil'),ff=at('foil','foilquantity','printing','finish','variant','isfoil');
- if(n<0&&k<0){say("That file has no card name or number column, so it can't be read.");return}
- let done=0;bulk=true;lastId=null;for(const r of R){const num=(r[k]||'').trim(),sc=Object.keys(SETS).find(x=>norm(SETS[x])===norm(r[s])||x===norm(r[s])),fv=(r[ff]||'').trim();let a,b;
-  if(nn>=0){a=parseInt(r[nn])||0;b=parseInt(fv)||0}else{const t=q<0?1:parseInt(r[q])||0,isf=/foil|true|yes/i.test(fv)&&!/non|not|normal/i.test(fv);a=isf?0:t;b=isf?t:0}
-  if(a+b>0){enqueue(match({name:r[n]||num,code:/^[a-z]{2,4}[^a-z0-9]/i.test(num)?num:sc&&num?sc+'-'+num:null}),a,b);done+=a+b}}
- bulk=false;say(done?`${done} cards read from ${f.name}. Check them below, then add them.`:'No cards with a quantity were found in that file.');drawQueue()};files('imp',importCsv);files('imp2',async f=>{location.hash='scan';await importCsv(f)});
-$('exp').onclick=async()=>{const c=v=>/[",\n]/.test(v)?`"${String(v).replace(/"/g,'""')}"`:v,l=[...own.keys()].map(i=>cards.get(i)).filter(Boolean).sort(cmp),t=[['Name','Code','Set','Type','Domain','Energy','Rarity','Normal','Foil','TCGplayer USD','Foil USD','TCGplayer AUD','Foil AUD','Location'],...l.map(x=>[x.n,code(x),setName(setOf(x.id)),x.t,x.d.join('/'),x.c,x.r,own.get(x.id).n,own.get(x.id).f,pOf(x.id,0)??'',pOf(x.id,1)??'',...[0,1].map(k=>{const v=pOf(x.id,k);return v&&fx?(v*fx.aud).toFixed(2):''}),place(x.id)])].map(r=>r.map(c).join(',')).join('\n');
- try{if(!dls)throw 0;await dls.save({filename:'riftbound-collection.csv',data:t})}catch(e){if(e===0)try{await navigator.clipboard.writeText(t);say('Copied as CSV. Paste it into a spreadsheet.')}catch{say("Export isn't available in this view.")}}};
-
-const op=(i,a,z)=>$(i).innerHTML=(z!==undefined?`<option value="">${z}</option>`:'')+a.map(x=>`<option>${x}</option>`).join('');
-op('fdom',DOM,'Every domain');$('fdom').insertAdjacentHTML('beforeend','<option value="None">Colourless</option>');op('xt',TYPES);op('xr',RAR);op('xd1',DOM,'None');op('xd2',DOM,'None');
-addEventListener('hashchange',route);
-(async()=>{try{cat=await(await fetch('cards.json')).json()}catch{say("The card list didn't load. Reload the page to try again.")}
- for(const c of cat)cards.set(c.id,c);try{for(const c of await(await fetch('sets.json')).json())if(!cards.has(c.id)){cat.push(c);cards.set(c.id,c)}}catch{}
- try{const f=await(await fetch('prices.json')).json();if(f.p){auto={p:f.p,date:f.date};{const ok=x=>x?.p&&Object.keys(x.p).length?x:null;week=ok(f.week);day=ok(f.day)}if(f.fx?.aud>1.1&&f.fx.aud<2.2)fx={aud:+f.fx.aud,date:String(f.fx.date)};Object.assign(DeviceScan.total,f.totals||{});usePrices(null)}}catch{}
- queue=(ls('rb-q')||[]).filter(q=>q?.c?.id&&q.c.d);DeviceScan.index(cat);sumSet();route();connect()})();
+$('manual').onclick=()=>ask('Add a card',c=>{enqueue({c,why:''
