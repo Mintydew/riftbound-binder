@@ -7,7 +7,7 @@ const PRE={'By domain':{k:['domain','type','cost','name'],t:'Fury units, Fury sp
 const DEF={levels:PRE['By domain'].k.map(k=>({k,d:1})),sec:2,domains:DOM,types:TYPES,keep:3,min:0,pockets:9,newPage:true,dual:'own',deck:'',wish:[]};
 let cat=[],cards=new Map(),own=new Map(),cfg=structuredClone(DEF),queue=[],batch=null,ready=false,col=null,dls=null,ctl=null;
 let week=null,day=null,recent=ls0('rb-recent')||[],mt='trend',auto=null,prices={},prDate='',missed=[],timer=null;
-let view='binder',page=0,shown=60,lay=null,dcb=null,stream=null;
+let view='binder',page=0,shown=60,lay=null,dcb=null,stream=null,shots2=null;
 const ls=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch{return null}};
 const say=(t)=>{$('msg').hidden=!t;$('msg').textContent=t||''};
 const norm=s=>String(s||'').normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -44,7 +44,7 @@ const devFail=()=>say("The scanner couldn't start here. Reload the page to try a
 async function devPhotos(list){say('');$('miss').hidden=true;missed=[];ctl=new AbortController();const sig=ctl.signal;$('shot').disabled=$('pick').disabled=true;const[gc,gr]=$('grid').value.split('x').map(Number);let done=0,read=0;
  prev(list[0]);try{await engine()}catch{$('busy').hidden=true;$('shot').disabled=$('pick').disabled=false;devFail();return}
  try{for(const f of list){prev(f);const b=await createImageBitmap(f),w=b.width/gc,h=b.height/gr;for(let y=0;y<gr;y++)for(let x=0;x<gc;x++){if(sig.aborted)break;{const T=list.length*gc*gr;bar((done+.3)/T);done++;$('busyt').textContent=T>1?`Reading card ${done} of ${T}`:'Reading your card'}const box=edges(b,x*w,y*h,w,h)||[x*w,y*h,w,h],r=await DeviceScan.read(b,...box);
-   if(r.c){enqueue({c:r.c,why:r.why},1,0,thumb(b,x*w,y*h,w,h));read++;beep(!r.why);drawQueue()}else if(r.text.replace(/[^A-Za-z]/g,'').length>25){const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(b,-x*w,-y*h);missed.push(await new Promise(k=>c.toBlob(k,'image/jpeg',.9)))}}}}
+   if(r.c){enqueue({c:r.c,why:r.why},1,0);read++;beep(!r.why);drawQueue()}else if(r.text.replace(/[^A-Za-z]/g,'').length>25){const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(b,-x*w,-y*h);missed.push(await new Promise(k=>c.toBlob(k,'image/jpeg',.9)))}}}}
  catch{say("One of those photos couldn't be read. Try a JPEG or PNG.")}
  $('busy').hidden=true;$('shot').disabled=$('pick').disabled=false;if(!read&&!sig.aborted)beep(false);if(missed.length){$('miss').hidden=false;$('misst').textContent=`${missed.length} ${missed.length===1?'card':'cards'} couldn't be matched. Try a sharper photo with less glare, or add it by name.`;}else if(!read&&!sig.aborted)say('No cards found. Fill the frame, avoid glare and check the cards-per-photo setting.');drawQueue()}
 async function devLoop(){let last=null,gone=0,pre=null;try{await engine();$('busy').hidden=true}catch{$('busy').hidden=true;camOff();devFail();return}
@@ -55,13 +55,11 @@ async function devLoop(){let last=null,gone=0,pre=null;try{await engine();$('bus
   let r;try{r=await DeviceScan.read(c,...(edges(c,0,0,c.width,c.height)||[0,0,c.width,c.height]))}catch{break}if(!stream)break;
   if(!r.c){pre=null;if(++gone>1&&last){last=null;$('camt').textContent='Ready for the next card'}continue}gone=0;
   if(r.c.id===last||(last&&cards.get(last)?.n===r.c.n))continue;
-  if(r.sure||pre===r.c.id){last=r.c.id;pre=null;enqueue({c:r.c,why:r.why},1,0,thumb(c,0,0,c.width,c.height));beep(!r.why);drawQueue();$('camt').textContent='Got it. Show the next card';$('guide').classList.add('hit');setTimeout(()=>$('guide').classList.remove('hit'),700);navigator.vibrate?.(60)}else pre=r.c.id;
+  if(r.sure||pre===r.c.id){last=r.c.id;pre=null;enqueue({c:r.c,why:r.why},1,0);beep(!r.why);drawQueue();$('camt').textContent='Got it. Show the next card';$('guide').classList.add('hit');setTimeout(()=>$('guide').classList.remove('hit'),700);navigator.vibrate?.(60)}else pre=r.c.id;
   await new Promise(r=>setTimeout(r,60))}}
 const sumSet=()=>{$('ssum').textContent=$('grid').selectedOptions[0].text.split(',')[0]+' per photo'+(sndOn?'':', sound off')};
-function enqueue({c,why},n,f,pic){const q=queue.find(q=>q.c.id===c.id);if(q){q.n+=n;q.f+=f;q.why=q.why||why;q.pic=pic||q.pic}else queue.push({c,why,n,f,pic});if(!bulk){lastId=c.id;recent=[c.id,...recent.filter(x=>x!==c.id)].slice(0,12);ls('rb-recent',recent)}}
-/* the person's own card photos: small, private, one document each, loaded only when shown */
-let bulk=false;const pics=new Map(),asked=new Set();let shots2=null,showPics=ls0('rb-pics')!==false;
-const okPic=s=>typeof s==='string'&&s.length<120000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s);
+function enqueue({c,why},n,f){const q=queue.find(q=>q.c.id===c.id);if(q){q.n+=n;q.f+=f;q.why=q.why||why}else queue.push({c,why,n,f});if(!bulk){lastId=c.id;recent=[c.id,...recent.filter(x=>x!==c.id)].slice(0,12);ls('rb-recent',recent)}}
+let bulk=false;
 function edges(src,x,y,w,h){const W=150,H=Math.max(20,Math.round(W*h/w)),c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(src,x,y,w,h,0,0,W,H);const d=g.getImageData(0,0,W,H).data,at=(i,j)=>{const k=4*(j*W+i);return[d[k],d[k+1],d[k+2]]},rim=[];
  for(let i=0;i<W;i+=2)rim.push(at(i,1),at(i,H-2));for(let j=0;j<H;j+=2)rim.push(at(1,j),at(W-2,j));
  const med=k=>rim.map(p=>p[k]).sort((a,b)=>a-b)[rim.length>>1],bg=[med(0),med(1),med(2)],off=p=>Math.abs(p[0]-bg[0])+Math.abs(p[1]-bg[1])+Math.abs(p[2]-bg[2]);
@@ -69,10 +67,6 @@ function edges(src,x,y,w,h){const W=150,H=Math.max(20,Math.round(W*h/w)),c=docum
  const col=Array(W).fill(0),row=Array(H).fill(0);for(let j=0;j<H;j++)for(let i=0;i<W;i++)if(off(at(i,j))>60){col[i]++;row[j]++}
  const span=(a,n)=>{let s=a.findIndex(v=>v>n),e=a.findLastIndex(v=>v>n);return s<0?null:[s,e+1]},X=span(col,H*.3),Y=span(row,W*.3);if(!X||!Y)return null;
  const bw=(X[1]-X[0])/W*w,bh=(Y[1]-Y[0])/H*h,q=bw/bh;return q>.62&&q<.82&&bw*bh>w*h*.2?[x+X[0]/W*w,y+Y[0]/H*h,bw,bh]:null}
-function thumb(src,x,y,w,h){const e=edges(src,x,y,w,h);if(e)[x,y,w,h]=e;let W=w,H=w*7/5;if(!e){if(H>h){H=h;W=h*5/7}x+=(w-W)/2;y+=(h-H)/2;w=W;h=H}
- const c=document.createElement('canvas');c.width=320;c.height=448;const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(src,x,y,w,h,0,0,320,448);return c.toDataURL('image/jpeg',.76)}
-function savePic(id,s){if(!okPic(s))return;pics.set(id,s);if(shots2)chain=chain.then(()=>shots2.doc(id).set({img:s})).catch(()=>say("A card photo didn't save. Open the card and add it again."))}
-function dropPic(id){pics.delete(id);asked.add(id);if(shots2)chain=chain.then(()=>shots2.doc(id).delete()).catch(()=>{asked.delete(id);say("The photo wasn't removed. Try again.")})}
 
 /* tcgplayer / tcgcsv card images (via product ID in prices.json) */
 const imgUrl=id=>{const pid=prices[id]?.[2];return pid?`https://tcgplayer-cdn.tcgplayer.com/product/${pid}_200w.jpg`:null};
@@ -80,30 +74,16 @@ const hiResUrl=u=>u?u.replace(/_200w(\.\w+)$/i,'_in_1000x1000$1'):u;
 const paint=(e,s)=>{e.classList.add('ph');e.style.backgroundImage=`url("${s}")`};
 function preloadPage(pIndex){
   const p=lay?.pages?.[pIndex];
-  if(!p||!showPics)return;
+  if(!p)return;
   for(const e of p.it){
     const url=imgUrl(e.c.id);
     if(url){const i=new Image();i.src=url}
   }
 }
 function hydrate(){
-  if(!showPics)return;
   for(const e of document.querySelectorAll('[data-pic]:not(.ph)')){
-    const id=e.dataset.pic,s=pics.get(id)||queue.find(q=>q.c.id===id)?.pic;
-    if(okPic(s)){paint(e,s);continue}
-    const url=imgUrl(id);
-    if(url){paint(e,url);continue}
-    if(shots2&&!asked.has(id)&&(own.has(id)||cfg.wish.includes(id))){
-      asked.add(id);
-      shots2.doc(id).get().then(d=>{
-        const v=d.exists&&d.data()?.img;
-        if(okPic(v)&&!pics.has(id)){
-          pics.set(id,v);
-          if(openId===id&&$('sheet').open)sheet(id);
-          for(const x of document.querySelectorAll(`[data-pic="${CSS.escape(id)}"]`))paint(x,v);
-        }
-      }).catch(()=>{asked.delete(id)});
-    }
+    const url=imgUrl(e.dataset.pic);
+    if(url)paint(e,url);
   }
 }
 
@@ -258,9 +238,9 @@ function sheet(id){const c=cards.get(id);if(!c){$('sheet').close();return}openId
  ${own.has(id)?`<p><b>${esc(spot(id))}</b><br><span class="dim">${esc(lay.at.get(id)?.s||'')}${lay.at.get(id)?.prev?', after '+esc(lay.at.get(id).prev):''}${lay.sp.has(id)?`. ${lay.sp.get(id)} in spares`:''}</span></p>`:''}
  ${(u=>u.length?`<p class="dim">In built decks: ${esc(u.join(', '))}</p>`:'')([...decks.values()].filter(d=>d.built&&d.mine).map(d=>[d,parseList(d.list).l.find(w=>w.k===norm(c.n))]).filter(x=>x[1]).map(([d,w])=>`${d.name} (${w.q})`))}
  <div>${ct('n','Normal copies',o.n)}${ct('f','Foil copies',o.f)}</div>
- <div class="row"><a class="btn" href="${esc(tcgUrl(c))}" target="_blank" rel="noopener">TCGplayer</a><a class="btn" href="${esc(rcUrl(c))}" target="_blank" rel="noopener">RiftCompare</a><button data-w="1" aria-pressed="${cfg.wish.includes(id)}" class="${cfg.wish.includes(id)?'pick':''}">${cfg.wish.includes(id)?'Watching':'Watch'}</button>${own.has(id)||cfg.wish.includes(id)?`<label class="btn" tabindex="0" role="button">${pics.has(id)?'Change photo':'Add my photo'}<input type="file" id="shp" accept="image/*" hidden></label>${pics.has(id)?'<button data-np="1">Remove photo</button>':''}`:''}${c.own?'<button data-edit="1">Edit details</button>':''}<button class="pri" data-x="1" style="margin-left:auto">Done</button></div></div>`;$('tart').classList.toggle('foil',o.f>0||!!c.v);if(!$('sheet').open)$('sheet').showModal();hydrate();
+ <div class="row"><a class="btn" href="${esc(tcgUrl(c))}" target="_blank" rel="noopener">TCGplayer</a><a class="btn" href="${esc(rcUrl(c))}" target="_blank" rel="noopener">RiftCompare</a><button data-w="1" aria-pressed="${cfg.wish.includes(id)}" class="${cfg.wish.includes(id)?'pick':''}">${cfg.wish.includes(id)?'Watching':'Watch'}</button>${c.own?'<button data-edit="1">Edit details</button>':''}<button class="pri" data-x="1" style="margin-left:auto">Done</button></div></div>`;$('tart').classList.toggle('foil',o.f>0||!!c.v);if(!$('sheet').open)$('sheet').showModal();hydrate();
  const hi=hiResUrl(imgUrl(id));
- if(hi&&!pics.has(id)&&$('tart'))$('tart').style.backgroundImage=`url("${hi}")`;}
+ if(hi&&$('tart'))$('tart').style.backgroundImage=`url("${hi}")`;}
 const isPre=p=>p.k.length===cfg.levels.length&&p.k.every((k,i)=>cfg.levels[i].k===k&&cfg.levels[i].d===(p.rev&&!i?-1:1));
 const LOW={domain:'domain',type:'card type',cost:'energy cost',name:'name',rarity:'rarity',set:'set',number:'collector number',tag:'champion or region',might:'might',version:'normal or special art',qty:'copies owned'};
 const list=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a.at(-1);
@@ -337,7 +317,6 @@ files('cov',async([f])=>{try{const b=await createImageBitmap(f),k=Math.min(1,100
  if(shots2)chain=chain.then(()=>shots2.doc('cover').set({img:s})).catch(()=>say("The cover photo didn't save. Try a smaller picture."));else say('This cover lasts until you close the page. Sign in to Claude to keep it.')}catch{say("That picture couldn't be read. Try a JPEG or PNG.")}});
 $('covx').onclick=()=>{setCover(null);if(shots2)chain=chain.then(()=>shots2.doc('cover').delete()).catch(()=>say("The cover photo wasn't removed. Try again."))};
 $('hcur').onclick=$('vcur').onclick=()=>{if(!fx){say('The exchange rate is unavailable, so prices stay in US dollars.');return}cur=isAud()?'USD':'AUD';ls('rb-cur',cur);draw()};
-$('pics').checked=showPics;$('pics').onchange=()=>{showPics=$('pics').checked;ls('rb-pics',showPics);draw()};
 const g0=ls0('rb-grid');if(g0)$('grid').value=g0;sumSet();$('grid').onchange=()=>{ls('rb-grid',$('grid').value);sumSet()};
 for(const ev of['pointerdown','click','keydown'])addEventListener(ev,wake,true);
 $('snd').checked=sndOn;$('snd').onchange=()=>{sndOn=$('snd').checked;ls('rb-snd',sndOn);sumSet();if(sndOn)beep(true)};
@@ -353,11 +332,11 @@ $('snap').hidden=true;
 const bump=(o,s)=>{o[s[0]]=Math.max(0,o[s[0]]+(s[1]==='+'?1:-1))};
 $('revl').addEventListener('toggle',e=>{const i=e.target.dataset?.q;if(i)e.target.open?openQ.add(i):openQ.delete(i)},true);
 $('last').onclick=$('llast').onclick=$('revl').onclick=e=>{const b=e.target.closest('button');if(!b)return;const D=b.dataset,q=queue.find(q=>q.c.id===(D.id||D.chg||D.ok||D.rm||D.from));if(!q)return;
- if(D.ver){const c=cards.get(D.ver),at=queue.indexOf(q);if(!c)return;if(c.id===q.c.id){q.why='';drawQueue();return}queue=queue.filter(x=>x!==q);const o=queue.find(x=>x.c.id===c.id);if(o){o.n+=q.n;o.f+=q.f;o.pic=q.pic||o.pic;o.why=''}else queue.splice(at,0,{...q,c,why:''});lastId=c.id;recent=recent.map(i=>i===q.c.id?c.id:i).filter((i,k,a)=>a.indexOf(i)===k);ls('rb-recent',recent);drawQueue();drawRecent();return}
+ if(D.ver){const c=cards.get(D.ver),at=queue.indexOf(q);if(!c)return;if(c.id===q.c.id){q.why='';drawQueue();return}queue=queue.filter(x=>x!==q);const o=queue.find(x=>x.c.id===c.id);if(o){o.n+=q.n;o.f+=q.f;o.why=''}else queue.splice(at,0,{...q,c,why:''});lastId=c.id;recent=recent.map(i=>i===q.c.id?c.id:i).filter((i,k,a)=>a.indexOf(i)===k);ls('rb-recent',recent);drawQueue();drawRecent();return}
  if(D.s)bump(q,D.s);if(D.ok)q.why='';if(D.rm)queue=queue.filter(x=>x!==q);
- if(D.chg){ask('Which card is it?',c=>{queue=queue.filter(x=>x!==q);enqueue({c,why:''},q.n,q.f,q.pic);drawQueue()},cards.has(q.c.id)?null:q.c);return}drawQueue()};
+ if(D.chg){ask('Which card is it?',c=>{queue=queue.filter(x=>x!==q);enqueue({c,why:''},q.n,q.f);drawQueue()},cards.has(q.c.id)?null:q.c);return}drawQueue()};
 $('clear').onclick=()=>{if(!queue.length)return;const old=queue;queue=[];lastId=null;drawQueue();say('Scanned cards discarded. ');const b=document.createElement('button');b.textContent='Undo';b.style.marginLeft='8px';b.onclick=()=>{queue=old;say('');drawQueue()};$('msg').append(b)};
-$('add').onclick=()=>{batch=[];for(const q of queue){if(!(q.n+q.f))continue;if(!cards.has(q.c.id))cards.set(q.c.id,q.c);const o=own.get(q.c.id)||{n:0,f:0};setOwn(q.c.id,o.n+q.n,o.f+q.f);batch.push({id:q.c.id,n:q.n,f:q.f});savePic(q.c.id,q.pic)}queue=[];lastId=null;openQ.clear();say('');draw();$('away').scrollIntoView({block:'start'})};
+$('add').onclick=()=>{batch=[];for(const q of queue){if(!(q.n+q.f))continue;if(!cards.has(q.c.id))cards.set(q.c.id,q.c);const o=own.get(q.c.id)||{n:0,f:0};setOwn(q.c.id,o.n+q.n,o.f+q.f);batch.push({id:q.c.id,n:q.n,f:q.f})}queue=[];lastId=null;openQ.clear();say('');draw();$('away').scrollIntoView({block:'start'})};
 $('undo').onclick=()=>{for(const b of batch){const o=own.get(b.id);if(o)setOwn(b.id,o.n-b.n,o.f-b.f)}batch=null;draw()};
 $('manual').onclick=()=>ask('Add a card',c=>{enqueue({c,why:''},1,0);drawQueue()});
 $('where').onclick=e=>{const v=e.target.closest('[data-v]')?.dataset.v;if(v){view=v;shown=60;drawCol()}};
@@ -374,11 +353,9 @@ $('fbtn').onclick=()=>{const h=$('fbox').hidden=!$('fbox').hidden;$('fbtn').setA
 for(const i of['q','fset','fdom','fown','fwhere','fsort'])$(i).addEventListener('input',()=>{shown=60;if(i==='fown'&&$('fown').value!=='1')$('fwhere').value='';if(i==='fwhere'&&$('fwhere').value)$('fown').value='1';drawCol()});
 $('sheet').addEventListener('pointermove',e=>{const s=e.target.closest('.stage'),t=$('tilt');if(!t)return;if(!s||matchMedia('(prefers-reduced-motion:reduce)').matches){t.style.transform='';return}const q=s.getBoundingClientRect(),x=(e.clientX-q.left)/q.width-.5,y=(e.clientY-q.top)/q.height-.5;t.style.transform=`rotateY(${x*24}deg) rotateX(${-y*20}deg)`});
 for(const ev of['pointerleave','pointerup','pointercancel'])$('sheet').addEventListener(ev,()=>{const t=$('tilt');if(t)t.style.transform=''});
-$('sheet').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('label.btn')){e.preventDefault();$('shp').click()}});
-$('sheet').addEventListener('change',async e=>{if(e.target.id!=='shp'||!e.target.files[0])return;const id=openId;try{const b=await createImageBitmap(e.target.files[0]);savePic(id,thumb(b,0,0,b.width,b.height));showPics=true;$('pics').checked=true;ls('rb-pics',true);draw();if($('sheet').open&&openId===id)sheet(id)}catch{$('sheet').close();say("That picture couldn't be read. Try a JPEG or PNG.")}});
 $('sheet').onclick=e=>{if(e.target===$('sheet')){$('sheet').close();return}
  if(e.target.closest('#tart')){const m=$('tart').style.backgroundImage.match(/url\("([^"]+)"\)/);if(m){$('zimg').src=m[1];$('zoom').showModal()}return}
- const b=e.target.closest('button');if(!b)return;const D=b.dataset;if(D.x){$('sheet').close();return}if(D.np){dropPic(openId);draw();sheet(openId);return}if(D.w){if(!ready)return;cfg.wish=cfg.wish.includes(openId)?cfg.wish.filter(i=>i!==openId):[...cfg.wish,openId];saveCfg();draw();sheet(openId);return}
+ const b=e.target.closest('button');if(!b)return;const D=b.dataset;if(D.x){$('sheet').close();return}if(D.w){if(!ready)return;cfg.wish=cfg.wish.includes(openId)?cfg.wish.filter(i=>i!==openId):[...cfg.wish,openId];saveCfg();draw();sheet(openId);return}
  if(D.s){if(!ready)return;const o={...(own.get(openId)||{n:0,f:0})};bump(o,D.s);setOwn(openId,o.n,o.f);draw();sheet(openId);($('sheet').querySelector(`[data-s="${D.s}"]:not(:disabled)`)||$('sheet').querySelector('[data-x]')).focus()}
  if(D.edit){const old=cards.get(openId);$('sheet').close();ask('Edit card',c=>{const o=own.get(old.id)||{n:0,f:0},t=c.id!==old.id&&own.get(c.id)||{n:0,f:0};if(c.id!==old.id){setOwn(old.id,0,0);cards.delete(old.id)}if(!cat.some(x=>x.id===c.id))cards.set(c.id,c);setOwn(c.id,o.n+t.n,o.f+t.f);draw()},old)}};
 $('zoom').onclick=()=>$('zoom').close();
