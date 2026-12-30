@@ -28,7 +28,7 @@ async function fetchAudRate() {
 
 function hiRes(url) {
   if (!url) return null;
-  return url.replace(/_200w(\.\w+)$/i, '_in_1000x1000$1');
+  return url; // Keep fast default TCGplayer size in images.json
 }
 
 async function fetchTcgcsvImages() {
