@@ -76,7 +76,9 @@ function thumb(src,x,y,w,h){const e=edges(src,x,y,w,h);if(e)[x,y,w,h]=e;let W=w,
 function savePic(id,s){if(!okPic(s))return;pics.set(id,s);if(shots2)chain=chain.then(()=>shots2.doc(id).set({img:s})).catch(()=>say("A card photo didn't save. Open the card and add it again."))}
 function dropPic(id){pics.delete(id);asked.add(id);if(shots2)chain=chain.then(()=>shots2.doc(id).delete()).catch(()=>{asked.delete(id);say("The photo wasn't removed. Try again.")})}
 
-/* riftcodex remote image cache */
+/* tcgcsv image map + riftcodex fallback cache */
+let tcgImages=null;
+const tcgImagesReady=fetch('images.json').then(r=>r.ok?r.json():{}).then(d=>{tcgImages=d}).catch(()=>{tcgImages={}});
 const RC_API='https://api.riftcodex.com';
 const rcImgs=new Map(Object.entries(ls0('rb-rcimg')||{}));
 const rcPending=new Set(),rcMiss=new Set();
@@ -85,7 +87,21 @@ function saveRcCache(){clearTimeout(rcSaveTimer);rcSaveTimer=setTimeout(()=>ls('
 function rcCardUrl(id){return`${RC_API}/cards/riftbound/${encodeURIComponent(id.toUpperCase())}`}
 function extractImageUrl(data){if(!data)return null;const item=Array.isArray(data)?data[0]:(Array.isArray(data.items)?data.items[0]:(data.card||data));return item?.media?.image_url||item?.images?.large||item?.images?.medium||item?.images?.small||item?.image_url||item?.image||null}
 function applyPic(id,url){if(!url)return;for(const x of document.querySelectorAll(`[data-pic="${CSS.escape(id)}"]`))paint(x,url)}
-function fetchRcImage(id){if(!id||id.startsWith('x-')||rcPending.has(id)||rcMiss.has(id))return;rcPending.add(id);fetch(rcCardUrl(id)).then(r=>r.ok?r.json():null).then(data=>{const url=extractImageUrl(data);if(url&&/^https?:\/\//i.test(url)){rcImgs.set(id,url);saveRcCache();applyPic(id,url)}else rcMiss.add(id)}).catch(()=>rcMiss.add(id)).finally(()=>rcPending.delete(id))}
+async function fetchRcImage(id){
+  if(!id||id.startsWith('x-')||rcPending.has(id)||rcMiss.has(id))return;
+  rcPending.add(id);
+  try{
+    if(!tcgImages)await tcgImagesReady;
+    const hit=tcgImages?.[String(id).toUpperCase()];
+    if(hit){rcImgs.set(id,hit);saveRcCache();applyPic(id,hit);return}
+    const r=await fetch(rcCardUrl(id));
+    const data=r.ok?await r.json():null;
+    const url=extractImageUrl(data);
+    if(url&&/^https?:\/\//i.test(url)){rcImgs.set(id,url);saveRcCache();applyPic(id,url)}
+    else rcMiss.add(id);
+  }catch{rcMiss.add(id)}
+  finally{rcPending.delete(id)}
+}
 
 const paint=(e,s)=>{e.classList.add('ph');e.style.backgroundImage=`url("${s}")`};
 function hydrate(){if(!showPics)return;for(const e of document.querySelectorAll('[data-pic]:not(.ph)')){const id=e.dataset.pic,s=pics.get(id)||queue.find(q=>q.c.id===id)?.pic;
