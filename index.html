@@ -135,6 +135,28 @@ dialog{background:#0d131f;border:1px solid #c8aa6e80;border-radius:22px;color:va
 #zoom{border:0;padding:16px;background:#000d;width:100vw;max-width:100vw;height:100vh;max-height:100vh;margin:0;display:flex;align-items:center;justify-content:center;cursor:zoom-out}
 #zoom:not([open]){display:none}
 #zoom img{max-width:100%;max-height:100%;object-fit:contain;border-radius:14px;box-shadow:0 20px 60px #000c}
+
+ /* Remove the last row divider in Vault */
+.opt:last-child{border-bottom:0}
+
+/* Empty binder prompt */
+.empty-binder{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;min-height:46vh;padding:36px 24px;border-radius:18px;border:1px dashed var(--line);background:linear-gradient(160deg,#111a2c88,#0a0e1788)}
+.empty-binder svg{width:46px;height:46px;color:var(--gold);opacity:.85}
+.empty-binder h3{font-size:20px;color:var(--gold)}
+.empty-binder p{color:var(--dim);max-width:36ch}
+
+/* iPhone-style remove mode */
+@keyframes jiggle{0%,100%{transform:rotate(-1.2deg)}50%{transform:rotate(1.2deg)}}
+@keyframes rm-pulse{0%{transform:scale(1)}40%{transform:scale(.9)}100%{transform:scale(1)}}
+@keyframes rm-out{to{transform:scale(.5);opacity:0}}
+.rm-on .cd:not(.no){animation:jiggle .28s ease-in-out infinite;cursor:pointer}
+.rm-on .cd:not(.no):nth-child(even){animation-delay:-.14s}
+.rm-on .cd:not(.no)::after,.rm-on .ln[data-own="1"]::after{content:"−";position:absolute;top:5px;left:5px;z-index:3;width:24px;height:24px;border-radius:50%;background:var(--down);color:#fff;font:700 18px/24px Inter,sans-serif;text-align:center;box-shadow:0 2px 6px #0009}
+.rm-on .ln[data-own="1"]{position:relative;padding-left:38px;cursor:pointer}
+.rm-on .ln[data-own="1"]::after{top:50%;left:6px;transform:translateY(-50%)}
+.rm-pulse{animation:rm-pulse .24s ease-out!important}
+.rm-out{animation:rm-out .22s ease-in forwards!important;pointer-events:none}
+#rmbtn.active{background:var(--down);color:#fff;border-color:var(--down)}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs"></defs></svg>
 <header><div class="row"><div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="#c8aa6e" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="M12 22V12L4 7M12 12l8-5" stroke="#0ac8b9"/><circle cx="12" cy="12" r="2.2" fill="#c8aa6e" stroke="none"/></svg><div><h1>RIFT BINDER V2</h1><small id="tot">Loading…</small></div></div><button id="hcur" aria-label="Switch currency"><span><small>Vault value</small><b id="hval">–</b></span><i id="hcl">AUD</i></button></div></header>
@@ -164,7 +186,7 @@ dialog{background:#0d131f;border:1px solid #c8aa6e80;border-radius:22px;color:va
 </section>
 
 <section id="collection" class="stackv" hidden>
- <div class="row" style="justify-content:space-between"><h2>Binder</h2><a class="btn" href="#sorting">Sorting style</a></div>
+ <div class="row" style="justify-content:space-between"><h2>Binder</h2><div class="row"><button id="rmbtn" hidden>Remove cards</button><a class="btn" href="#sorting">Sorting style</a></div></div>
  <div id="setprog" class="setprog"></div>
  <div class="tabs" style="grid-template-columns:1fr 1fr" id="where" role="group" aria-label="Collection view"><button data-v="binder">Binder</button><button data-v="cards">Cards</button></div>
  <div id="v-binder" class="stackv"></div>
