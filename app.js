@@ -352,6 +352,7 @@ function drawSetProgress() {
     </button>`;
   }).join('');
 }
+
 function drawCol(){
   if(!own.size)rmMode=false;
   const rb=$('rmbtn');
@@ -363,54 +364,115 @@ function drawCol(){
   ({binder:drawBinder,cards:drawCards})[view]();
 }
 
-/* virtual binder with live sort (color/domain, cost, price, name, qty) & domain filter */
-let bSort='',bDom='';
+/* virtual binder with live sort, counts in dropdown & 2-page spread view */
+let bSort='',bDom='',bTwo=ls0('rb-two')===true;
+
+function renderPageGrid(p,w){
+  if(!p)return `<div class="pg" style="grid-template-columns:repeat(${w},minmax(0,1fr))">${Array.from({length:cfg.pockets},()=>'<div class="cd no"></div>').join('')}</div>`;
+  return `<div class="pg" style="grid-template-columns:repeat(${w},minmax(0,1fr))">${Array.from({length:cfg.pockets},(_,i)=>{
+    const e=p.it[i];
+    return e
+      ? `<button class="cd" aria-label="${esc(e.c.n)}, ${e.q}" data-open="${esc(e.c.id)}">${art(e.c)}${e.q>1?`<em>×${e.q}</em>`:''}</button>`
+      : '<div class="cd no"></div>';
+  }).join('')}</div>`;
+}
+
 function drawBinder(){
- const n=a=>a.reduce((s,e)=>s+e.q,0);
- const rest=[['X',n(lay.X),'in your box'],['S',n(lay.S),'in spares']].filter(x=>x[1]).map(x=>`<button class="lnk" data-in="${x[0]}">${plural(x[1],'card')} ${x[2]}</button>`).join('');
- const custom=!!(bSort||bDom);
- let pages=lay.pages;
- if(custom){
-  const items=lay.B.filter(e=>!bDom||(bDom==='None'?!e.c.d.length:e.c.d.includes(bDom))).sort((a,b)=>sortBy(bSort,a.c,b.c));
-  pages=[];for(let i=0;i<items.length;i+=cfg.pockets)pages.push({s:'Custom',it:items.slice(i,i+cfg.pockets)});
- }
- page=Math.max(0,Math.min(page,pages.length-1));
- const p=pages[page],w={4:2,9:3,12:4}[cfg.pockets]||3;
- const controls=`<div class="row" style="max-width:620px;width:100%;margin:0 auto 10px;gap:8px;flex-wrap:wrap">
-  <select id="bsort" aria-label="Sort binder" style="flex:1;min-width:150px">
-   <option value="" ${bSort===''?'selected':''}>Binder order (default)</option>
-   <option value="domain" ${bSort==='domain'?'selected':''}>Color / Domain</option>
-   <option value="cost" ${bSort==='cost'?'selected':''}>Energy cost (low–high)</option>
-   <option value="cost_desc" ${bSort==='cost_desc'?'selected':''}>Energy cost (high–low)</option>
-   <option value="price" ${bSort==='price'?'selected':''}>Price (highest first)</option>
-   <option value="price_asc" ${bSort==='price_asc'?'selected':''}>Price (lowest first)</option>
-   <option value="name" ${bSort==='name'?'selected':''}>Name (A–Z)</option>
-   <option value="name_asc" ${bSort==='name_asc'?'selected':''}>Name (Z–A)</option>
-   <option value="qty" ${bSort==='qty'?'selected':''}>Copies owned</option>
-  </select>
-  <select id="bdom" aria-label="Filter binder by color" style="flex:1;min-width:130px">
-   <option value="">Every color</option>
-   ${DOM.map(d=>`<option value="${d}" ${bDom===d?'selected':''}>${d}</option>`).join('')}
-   <option value="None" ${bDom==='None'?'selected':''}>Colourless</option>
-  </select>
- </div>`;
- if(!p){
-  $('v-binder').innerHTML=`${lay.B.length?controls:''}<div class="empty-binder">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M4 12h16"/></svg>
-    <h3>${custom?'No cards match that color filter':own.size?'No cards match your binder rules':'Your binder is empty'}</h3>
-    <p>${custom?'Try choosing Every color or switching back to Binder order.':own.size?'Adjust your sorting style to bring more cards into your binder.':'Scan your cards to fill these pages automatically in your sorting order.'}</p>
-    <div class="row" style="justify-content:center">${custom?'<button class="pri" id="bclear">Reset binder filter</button>':`<button class="pri" data-go="${own.size?'sorting':'scan'}">${own.size?'Change sorting':'Scan cards'}</button>`}</div>
-    ${rest?`<div style="margin-top:4px">${rest}</div>`:''}
+  const n=a=>a.reduce((s,e)=>s+e.q,0);
+  const rest=[['X',n(lay.X),'in your box'],['S',n(lay.S),'in spares']]
+    .filter(x=>x[1])
+    .map(x=>`<button class="lnk" data-in="${x[0]}">${plural(x[1],'card')} ${x[2]}</button>`)
+    .join('');
+
+  const custom=!!(bSort||bDom);
+  let pages=lay.pages, secs=lay.secs;
+
+  if(custom){
+    const items=lay.B
+      .filter(e=>!bDom||(bDom==='None'?!e.c.d.length:e.c.d.includes(bDom)))
+      .sort((a,b)=>sortBy(bSort,a.c,b.c));
+    pages=[];
+    secs=[];
+    for(let i=0;i<items.length;i+=cfg.pockets){
+      const chunk=items.slice(i,i+cfg.pockets);
+      const pIdx=pages.length;
+      pages.push({s:`Page ${pIdx+1}`,it:chunk});
+      if(bSort==='domain'){
+        const s=lab('domain',chunk[0].c);
+        if(!secs.length||secs.at(-1).s!==s)secs.push({s,p:pIdx,n:0});
+        secs.at(-1).n+=n(chunk);
+      }
+    }
+  }
+
+  const step=bTwo?2:1;
+  if(bTwo)page=Math.floor(page/2)*2;
+  page=Math.max(0,Math.min(page,Math.max(0,pages.length-1)));
+
+  const p=pages[page], p2=bTwo?pages[page+1]:null;
+  const w={4:2,9:3,12:4}[cfg.pockets]||3;
+
+  const controls=`<div class="row" style="max-width:${bTwo?'1120px':'620px'};width:100%;margin:0 auto 10px;gap:8px;flex-wrap:wrap">
+    <select id="bsort" aria-label="Sort binder" style="flex:1;min-width:150px">
+      <option value="" ${bSort===''?'selected':''}>Binder order (default)</option>
+      <option value="domain" ${bSort==='domain'?'selected':''}>Color / Domain</option>
+      <option value="cost" ${bSort==='cost'?'selected':''}>Energy cost (low–high)</option>
+      <option value="cost_desc" ${bSort==='cost_desc'?'selected':''}>Energy cost (high–low)</option>
+      <option value="price" ${bSort==='price'?'selected':''}>Price (highest first)</option>
+      <option value="price_asc" ${bSort==='price_asc'?'selected':''}>Price (lowest first)</option>
+      <option value="name" ${bSort==='name'?'selected':''}>Name (A–Z)</option>
+      <option value="name_asc" ${bSort==='name_asc'?'selected':''}>Name (Z–A)</option>
+      <option value="qty" ${bSort==='qty'?'selected':''}>Copies owned</option>
+    </select>
+    <select id="bdom" aria-label="Filter binder by color" style="flex:1;min-width:130px">
+      <option value="">Every color</option>
+      ${DOM.map(d=>`<option value="${d}" ${bDom===d?'selected':''}>${d}</option>`).join('')}
+      <option value="None" ${bDom==='None'?'selected':''}>Colourless</option>
+    </select>
+    <div class="seg" role="group" aria-label="Pages shown">
+      <button data-two="0" class="${!bTwo?'pick':''}" aria-pressed="${!bTwo}">1 page</button>
+      <button data-two="1" class="${bTwo?'pick':''}" aria-pressed="${bTwo}">2 pages</button>
+    </div>
   </div>`;
-  return;
- }
- const cur=!custom?secOf(p.it[0].c):'';
- $('v-binder').innerHTML=`${controls}${!custom&&lay.secs.length>1?`<label class="ask" style="padding:0;max-width:620px;width:100%;margin:auto"><span class="dim">Jump to a section</span><select id="jump">${lay.secs.map(s=>`<option value="${s.p}" ${s.s===cur?'selected':''}>${esc(s.s)} (${s.n})</option>`).join('')}</select></label>`:''}
- <div class="bar"><button data-p="${page-1}" ${page?'':'disabled'} aria-label="Previous page">←</button><strong style="text-align:center;align-self:center">Page ${page+1} of ${pages.length}</strong><button data-p="${page+1}" ${page+1<pages.length?'':'disabled'} aria-label="Next page">→</button></div>
- <div class="pg" style="grid-template-columns:repeat(${w},minmax(0,1fr))"><div class="rings" aria-hidden="true"><i></i><i></i><i></i><i></i></div>${Array.from({length:cfg.pockets},(_,i)=>{const e=p.it[i];return e?`<button class="cd" aria-label="${esc(e.c.n)}, ${e.q}" data-open="${esc(e.c.id)}">${art(e.c)}${e.q>1?`<em>×${e.q}</em>`:''}</button>`:'<div class="cd no"></div>'}).join('')}</div>
-${rest?`<div style="text-align:center">${rest}</div>`:''}`;
- preloadPage(page+1,pages);
- preloadPage(page-1,pages);
+
+  if(!p){
+    $('v-binder').innerHTML=`${lay.B.length?controls:''}<div class="empty-binder">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M4 12h16"/></svg>
+      <h3>${custom?'No cards match that color filter':own.size?'No cards match your binder rules':'Your binder is empty'}</h3>
+      <p>${custom?'Try choosing Every color or switching back to Binder order.':own.size?'Adjust your sorting style to bring more cards into your binder.':'Scan your cards to fill these pages automatically in your sorting order.'}</p>
+      <div class="row" style="justify-content:center">${custom?'<button class="pri" id="bclear">Reset binder filter</button>':`<button class="pri" data-go="${own.size?'sorting':'scan'}">${own.size?'Change sorting':'Scan cards'}</button>`}</div>
+      ${rest?`<div style="margin-top:4px">${rest}</div>`:''}
+    </div>`;
+    return;
+  }
+
+  const cur=secs.length?(custom?lab('domain',p.it[0].c):secOf(p.it[0].c)):'';
+  const pageLabel=bTwo&&p2
+    ? `Pages ${page+1}–${page+2} of ${pages.length}`
+    : `Page ${page+1} of ${pages.length}`;
+
+  const body=bTwo
+    ? `<div class="spread">${renderPageGrid(p,w)}<div class="spine" aria-hidden="true"><i></i><i></i><i></i><i></i></div>${renderPageGrid(p2,w)}</div>`
+    : `<div class="pg" style="grid-template-columns:repeat(${w},minmax(0,1fr))"><div class="rings" aria-hidden="true"><i></i><i></i><i></i><i></i></div>${Array.from({length:cfg.pockets},(_,i)=>{
+        const e=p.it[i];
+        return e
+          ? `<button class="cd" aria-label="${esc(e.c.n)}, ${e.q}" data-open="${esc(e.c.id)}">${art(e.c)}${e.q>1?`<em>×${e.q}</em>`:''}</button>`
+          : '<div class="cd no"></div>';
+      }).join('')}</div>`;
+
+  $('v-binder').innerHTML=`${controls}
+    ${secs.length>1?`<label class="ask" style="padding:0;max-width:${bTwo?'1120px':'620px'};width:100%;margin:auto"><span class="dim">Jump to a section</span><select id="jump">${secs.map(s=>`<option value="${s.p}" ${s.s===cur?'selected':''}>${esc(s.s)} (${s.n})</option>`).join('')}</select></label>`:''}
+    <div class="bar" style="max-width:${bTwo?'1120px':'620px'}">
+      <button data-p="${page-step}" ${page?'':'disabled'} aria-label="Previous page">←</button>
+      <strong style="text-align:center;align-self:center">${pageLabel}</strong>
+      <button data-p="${page+step}" ${page+step<pages.length?'':'disabled'} aria-label="Next page">→</button>
+    </div>
+    ${body}
+    ${rest?`<div style="text-align:center">${rest}</div>`:''}`;
+
+  preloadPage(page+step,pages);
+  if(bTwo)preloadPage(page+step+1,pages);
+  preloadPage(page-step,pages);
 }
 
 function drawCards(){const W=$('fwhere').value,O=W?'1':$('fown').value,S=$('fsort').value,nf=[W,$('fset').value,$('fdom').value,S,$('fown').value!=='1'].filter(Boolean).length;
@@ -556,6 +618,7 @@ $('rmbtn')?.addEventListener('click',()=>{rmMode=!rmMode;drawCol()});
 $('collection').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const D=b.dataset;
   if(b.id==='bclear'){bSort='';bDom='';page=0;drawCol();return}
+  if(D.two!==undefined){bTwo=D.two==='1';ls('rb-two',bTwo);drawCol();return}
   if(D.open){
     if(rmMode){
       const id=D.open,o=own.get(id);if(!o)return;
