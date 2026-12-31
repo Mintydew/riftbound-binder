@@ -839,6 +839,62 @@
       background: linear-gradient(90deg, #4b5563, #e5e7eb 35%, #9ca3af 65%, #374151);
     }
 
+    /* Two-page open binder spread */
+    .spread {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr);
+      align-items: stretch;
+      max-width: 1120px;
+      width: 100%;
+      margin: auto;
+      background: linear-gradient(145deg, #1b1f2a, #121620 50%, #0a0d14);
+      border: 2px solid #c8aa6e66;
+      border-radius: 22px;
+      padding: 12px;
+      position: relative;
+    }
+
+    .spread .pg {
+      background: none;
+      border: 0;
+      border-radius: 0;
+      padding: 4px;
+      max-width: none;
+    }
+
+    .spread .spine {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 28px 0;
+      background: linear-gradient(90deg, #0008, #000c 50%, #0008);
+      border-radius: 6px;
+    }
+
+    .spread .spine i {
+      width: 22px;
+      height: 11px;
+      border-radius: 9px;
+      background: linear-gradient(90deg, #374151, #e5e7eb 35%, #9ca3af 65%, #1f2937);
+      box-shadow: 0 2px 4px #0009;
+    }
+
+    @media (max-width: 720px) {
+      .spread {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+      }
+      .spread .spine {
+        flex-direction: row;
+        padding: 4px 24px;
+      }
+      .spread .spine i {
+        width: 11px;
+        height: 18px;
+      }
+    }
+
     .cd {
       aspect-ratio: 240/330;
       padding: 0;
