@@ -34,11 +34,19 @@ function match(o){const id=parseCode(o.code),hit=id&&cards.get(id),names=byName(
  return{c:fresh(o,id),why:'New to your list. Check the details'}}
 let prevUrl=null;function prev(b){if(prevUrl)URL.revokeObjectURL(prevUrl);prevUrl=b?URL.createObjectURL(b):null;$('prev').style.backgroundImage=prevUrl?`url("${prevUrl}")`:''}
 const bar=v=>{$('pbar').firstChild.style.width=Math.round(100*v)+'%'};
-/* sounds: a ding for a match, one low note when a card needs checking or wasn't read */
+
+/* sounds: cash register coin chime for a match, one low note when a card needs checking or wasn't read */
 let ac=null,sndOn=ls0('rb-snd')!==false;
 function wake(){if(!sndOn)return;try{ac||=new(window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume().catch(()=>{})}catch{}}
 async function beep(ok){if(!sndOn)return;wake();if(!ac)return;try{if(ac.state!=='running')await Promise.race([ac.resume(),new Promise(r=>setTimeout(r,400))]);if(ac.state!=='running')return;
- const t0=ac.currentTime+.01;(ok?[[1568,.34,1.3],[3136,.14,.7],[4720,.07,.4],[6280,.03,.25]]:[[392,.28,.45]]).forEach(([f,v,len])=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(v,t0+.004);g.gain.exponentialRampToValueAtTime(.0005,t0+len);o.connect(g).connect(ac.destination);o.start(t0);o.stop(t0+len+.05)})}catch{}}
+ const t0=ac.currentTime+.01;
+ if(ok){
+  const notes=[[987.77,.20,.14,0],[1318.51,.28,.65,.065],[2637.02,.12,.45,.065],[3951.07,.07,.32,.07],[5274.04,.04,.22,.075]];
+  notes.forEach(([f,v,len,off])=>{const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.setValueAtTime(f,t0+off);g.gain.setValueAtTime(0,t0+off);g.gain.linearRampToValueAtTime(v,t0+off+.003);g.gain.exponentialRampToValueAtTime(.0004,t0+off+len);o.connect(g).connect(ac.destination);o.start(t0+off);o.stop(t0+off+len+.04)});
+ }else{
+  const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=392;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.28,t0+.004);g.gain.exponentialRampToValueAtTime(.0005,t0+.45);o.connect(g).connect(ac.destination);o.start(t0);o.stop(t0+.5);
+ }}catch{}}
+
 /* scanning on this device */
 async function engine(){if(!cat.length)throw Error('index');$('busy').hidden=false;bar(.05);$('busyt').textContent='Getting the scanner ready. The first time takes a little longer.';await DeviceScan.start(m=>{if(m.status==='loading tesseract core')$('busyt').textContent='Loading the text reader…'})}
 const devFail=()=>say("The scanner couldn't start here. Reload the page to try again, or add cards by name.");
@@ -73,8 +81,8 @@ function edges(src,x,y,w,h){const W=150,H=Math.max(20,Math.round(W*h/w)),c=docum
 const imgUrl=id=>{const pid=prices[id]?.[2];return pid?`https://tcgplayer-cdn.tcgplayer.com/product/${pid}_200w.jpg`:null};
 const hiResUrl=u=>u?u.replace(/_200w(\.\w+)$/i,'_in_1000x1000$1'):u;
 const paint=(e,s)=>{e.classList.add('ph');e.style.backgroundImage=`url("${s}")`};
-function preloadPage(pIndex){
-  const p=lay?.pages?.[pIndex];
+function preloadPage(pIndex,pagesArr=lay?.pages){
+  const p=pagesArr?.[pIndex];
   if(!p)return;
   for(const e of p.it){
     const url=imgUrl(e.c.id);
@@ -108,6 +116,17 @@ function val(k,c){switch(k){
  case'set':{const s=setOf(c.id);return ix(SETORD,s)+(SETORD.includes(s)?'':s)};case'number':return numOf(c.id);case'tag':return(c.k[0]||'zzzz').toLowerCase();case'might':return c.m??-1;case'version':return+special(c);case'qty':{const o=own.get(c.id);return o?o.n+o.f:0}}}
 function lab(k,c){switch(k){case'domain':return!c.d.length?'Colourless':cfg.dual==='own'?c.d.join(' / '):[...c.d].sort((a,b)=>ix(cfg.domains,a)-ix(cfg.domains,b))[0];case'type':return c.t;case'cost':return'Cost '+(c.c||0);case'name':return c.n[0].toUpperCase();case'rarity':return c.r;case'set':return setName(setOf(c.id));case'tag':return c.k[0]||'No tag';case'might':return c.m==null?'No might':'Might '+c.m;case'version':return special(c)?'Special art':'Normal art';case'qty':return val('qty',c)+' copies';default:return''}}
 const cmp=(a,b)=>{for(const l of[...cfg.levels,{k:'name',d:1},{k:'set',d:1},{k:'number',d:1}]){const x=val(l.k,a),y=val(l.k,b),r=typeof x==='string'||typeof y==='string'?String(x).localeCompare(String(y),'en',{numeric:true}):x-y;if(r)return r*l.d}return 0};
+const sortBy=(S,a,b)=>{
+ if(S==='price')return best(b)-best(a)||cmp(a,b);
+ if(S==='price_asc')return(best(a)||1e9)-(best(b)||1e9)||cmp(a,b);
+ if(S==='qty')return qty(b.id)-qty(a.id)||cmp(a,b);
+ if(S==='name')return a.n.localeCompare(b.n);
+ if(S==='name_asc')return b.n.localeCompare(a.n);
+ if(S==='cost')return(a.c||0)-(b.c||0)||cmp(a,b);
+ if(S==='cost_desc')return(b.c||0)-(a.c||0)||cmp(a,b);
+ if(S==='domain')return val('domain',a)-val('domain',b)||(a.c||0)-(b.c||0)||cmp(a,b);
+ return cmp(a,b);
+};
 const secOf=c=>cfg.levels.slice(0,cfg.sec).map(l=>lab(l.k,c)).filter(Boolean).join(' · ')||'All cards';
 function layout(own){const B=[],X=[],S=[];
  for(const[id,o]of own){const c=cards.get(id),t=o.n+o.f;if(!c||!t)continue;const lim=cfg.keep?(c.t==='Rune'?Math.max(12,cfg.keep):cfg.keep):1e9,k=Math.min(t,lim);(ix(RAR,c.r)>=cfg.min?B:X).push({c,q:k});if(t>k)S.push({c,q:t-k})}
@@ -204,7 +223,6 @@ function takeCard(o) {
 }
 
 async function connect() {
-  // Always load localStorage fallback first if offline or before Supabase responds
   const s = ls('rb-own');
   if (s) {
     takeCfg(s.cfg);
@@ -237,7 +255,6 @@ async function connect() {
     say('');
     draw();
 
-    // Live updates from your partner's device
     sb.channel('kv-sync')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'kv_store' }, (payload) => {
         if (payload.eventType === 'DELETE') {
@@ -277,9 +294,9 @@ const info=c=>esc([code(c),c.v,c.r].filter(Boolean).join(' · ')),cost=c=>{const
 const prints=c=>[...cards.values()].filter(o=>o.n===c.n&&o.t===c.t&&!/-t\d/.test(o.id)).sort((a,b)=>ix(SETORD,setOf(a.id))-ix(SETORD,setOf(b.id))||a.id.localeCompare(b.id,'en',{numeric:true}));
 const vers=c=>{const l=prints(c);return l.length<2?'':`<div class="vers" role="group" aria-label="Which version is it?">${l.slice(0,8).map(o=>`<button data-ver="${esc(o.id)}" data-from="${esc(c.id)}" class="${o.id===c.id?'pick':''}" aria-pressed="${o.id===c.id}">${esc(o.v||'Standard')}<small>${esc(code(o))} · ${cost(o)}</small></button>`).join('')}</div>`};
 function drawLast(){const q=queue.find(q=>q.c.id===lastId),L=$('last'),X=$('llast');if(!q){L.innerHTML=X.innerHTML='';return}const c=q.c,n=q.n+q.f,k=c.id+'|'+q.why;
- const html=`<div class="last ${q.why?'chk':''}">${art(c)}<div><span class="pill">${q.why?'Check this one':'Scanned'}</span><h3>${esc(c.n)}</h3><p class="dim">${q.why?esc(q.why)+'. ':''}${info(c)}</p><p class="m">${cost(c)}${n>1?` <span class="dim">×${n}</span>`:''}</p><div class="row">${q.why?`<button class="pri" data-ok="${esc(c.id)}">Looks right</button>`:`<button data-s="n+" data-id="${esc(c.id)}">Add a copy</button>`}<button data-chg="${esc(c.id)}">Wrong card</button></div></div>${prints(c).length>1?`<div style="grid-column:1/-1"><b>Which version is it?</b>${vers(c)}</div>`:''}</div>`;
+ const html=`<div class="last ${q.why?'chk':''}">${art(c)}<div><span class="pill">${q.why?'Check this one':'Scanned'}</span><h3>${esc(c.n)}</h3><p class="dim">${q.why?esc(q.why)+'. ':''}${info(c)}</p><p class="m">${cost(c)}${n>1?` <span class="dim">×${n}${q.f?` (${q.f} foil)`:''}</span>`:''}</p><div class="row">${q.why?`<button class="pri" data-ok="${esc(c.id)}">Looks right</button>`:`<button data-s="n+" data-id="${esc(c.id)}">+1 normal</button><button data-s="f+" data-id="${esc(c.id)}">+1 foil</button>`}<button data-chg="${esc(c.id)}">Wrong card</button></div></div>${prints(c).length>1?`<div style="grid-column:1/-1"><b>Which version is it?</b>${vers(c)}</div>`:''}</div>`;
  L.innerHTML=html;if(L.dataset.k===k)L.firstChild.style.animation='none';L.dataset.k=k;
- X.innerHTML=stream?`<div class="chip">${sw(c)}<span><b>${esc(c.n)}</b><small>${info(c)} · ${cost(c)}${q.why?' · Check later':''}</small></span><button data-s="n+" data-id="${esc(c.id)}" aria-label="Add another copy of ${esc(c.n)}">×${n} +</button></div>`:''}
+ X.innerHTML=stream?`<div class="chip">${sw(c)}<span><b>${esc(c.n)}</b><small>${info(c)} · ${cost(c)}${q.why?' · Check later':''}</small></span><div class="row" style="gap:6px;flex-wrap:nowrap"><button data-s="n+" data-id="${esc(c.id)}" aria-label="Add another normal copy of ${esc(c.n)}">+1 (${q.n})</button><button data-s="f+" data-id="${esc(c.id)}" aria-label="Add another foil copy of ${esc(c.n)}">+1 foil (${q.f})</button></div></div>`:''}
 function drawQueue(){ls('rb-q',queue);const n=queue.reduce((s,q)=>s+q.n+q.f,0),has=queue.length>0;$('shott').textContent=has?'Next photo':'Take a photo';$('camb').textContent=has?'Keep scanning':'Live camera';$('review').hidden=$('qbar').hidden=!has;$('scan').classList.toggle('q',has);
  $('qn').textContent=plural(n,'card');$('add').disabled=!n||!ready;const s=sum(queue.map(q=>[q.c.id,q.n,q.f]));$('revp').textContent=s.t?`${usd(s.t)}${s.miss?`, ${s.miss} without a price`:''}`:'';$('lcount').textContent=n?`${plural(n,'card')} scanned`:'';
  const bad=queue.filter(q=>q.why),good=queue.filter(q=>!q.why).reverse();$('revh').textContent=bad.length?`${plural(bad.length,'card')} to check`:'Ready to add';
@@ -295,7 +312,6 @@ const arrow=x=>x===null||Math.abs(x)<.05?'<small>No change</small>':`<small clas
 const best=c=>Math.max(pOf(c.id,0)||0,pOf(c.id,1)||0),qty=id=>{const o=own.get(id);return o?o.n+o.f:0},plural=(n,w)=>`${n.toLocaleString('en-AU')} ${w}${n===1?'':'s'}`;
 const spot=id=>{const a=lay.at.get(id);return a?a.w==='Binder'?`Binder page ${a.p}, pocket ${a.k}`:'Box':''};
 const line=c=>{const n=qty(c.id),p=best(c);return`<button class="ln" data-open="${esc(c.id)}" ${n?'data-own="1"':''}>${sw(c)}<span><b>${esc(c.n)}</b><small>${esc([code(c),c.v,c.t].filter(Boolean).join(' · '))}</small>${n?`<small>${esc(spot(c.id))}</small>`:''}</span><span class="r"><b>${n?'×'+n:'Missing'}</b><small>${p?usd(p):'No price'}</small></span></button>`};
-// Optional: pin specific card IDs or image URLs for each set's banner art
 const SET_ART = {
   ogn: 'https://otakura.com/cdn/shop/files/Group_14.webp?v=1777972565&width=800',
   ogs: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRih52O3Z-jE8LHjFdWcY8Mrnzh2l214CynKu_bK2eW0zDpjcoGpsOKzGE&s=10',
@@ -309,7 +325,6 @@ const SET_ART = {
 
 function setArtUrl(s, list) {
   if (SET_ART[s]) return SET_ART[s];
-  // Fallback: grab the highest-priced or first available card art in the set
   const pick = list
     .filter(c => prices[c.id]?.[2])
     .sort((a, b) => best(b) - best(a))[0];
@@ -347,27 +362,59 @@ function drawCol(){
   for(const v of['binder','cards'])$('v-'+v).hidden=v!==view;
   ({binder:drawBinder,cards:drawCards})[view]();
 }
-function drawBinder(){const n=a=>a.reduce((s,e)=>s+e.q,0);page=Math.max(0,Math.min(page,lay.pages.length-1));const p=lay.pages[page],w={4:2,9:3,12:4}[cfg.pockets]||3;
+
+/* virtual binder with live sort (color/domain, cost, price, name, qty) & domain filter */
+let bSort='',bDom='';
+function drawBinder(){
+ const n=a=>a.reduce((s,e)=>s+e.q,0);
  const rest=[['X',n(lay.X),'in your box'],['S',n(lay.S),'in spares']].filter(x=>x[1]).map(x=>`<button class="lnk" data-in="${x[0]}">${plural(x[1],'card')} ${x[2]}</button>`).join('');
+ const custom=!!(bSort||bDom);
+ let pages=lay.pages;
+ if(custom){
+  const items=lay.B.filter(e=>!bDom||(bDom==='None'?!e.c.d.length:e.c.d.includes(bDom))).sort((a,b)=>sortBy(bSort,a.c,b.c));
+  pages=[];for(let i=0;i<items.length;i+=cfg.pockets)pages.push({s:'Custom',it:items.slice(i,i+cfg.pockets)});
+ }
+ page=Math.max(0,Math.min(page,pages.length-1));
+ const p=pages[page],w={4:2,9:3,12:4}[cfg.pockets]||3;
+ const controls=`<div class="row" style="max-width:620px;width:100%;margin:0 auto 10px;gap:8px;flex-wrap:wrap">
+  <select id="bsort" aria-label="Sort binder" style="flex:1;min-width:150px">
+   <option value="" ${bSort===''?'selected':''}>Binder order (default)</option>
+   <option value="domain" ${bSort==='domain'?'selected':''}>Color / Domain</option>
+   <option value="cost" ${bSort==='cost'?'selected':''}>Energy cost (low–high)</option>
+   <option value="cost_desc" ${bSort==='cost_desc'?'selected':''}>Energy cost (high–low)</option>
+   <option value="price" ${bSort==='price'?'selected':''}>Price (highest first)</option>
+   <option value="price_asc" ${bSort==='price_asc'?'selected':''}>Price (lowest first)</option>
+   <option value="name" ${bSort==='name'?'selected':''}>Name (A–Z)</option>
+   <option value="name_asc" ${bSort==='name_asc'?'selected':''}>Name (Z–A)</option>
+   <option value="qty" ${bSort==='qty'?'selected':''}>Copies owned</option>
+  </select>
+  <select id="bdom" aria-label="Filter binder by color" style="flex:1;min-width:130px">
+   <option value="">Every color</option>
+   ${DOM.map(d=>`<option value="${d}" ${bDom===d?'selected':''}>${d}</option>`).join('')}
+   <option value="None" ${bDom==='None'?'selected':''}>Colourless</option>
+  </select>
+ </div>`;
  if(!p){
-  $('v-binder').innerHTML=`<div class="empty-binder">
+  $('v-binder').innerHTML=`${lay.B.length?controls:''}<div class="empty-binder">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M4 12h16"/></svg>
-    <h3>${own.size?'No cards match your binder rules':'Your binder is empty'}</h3>
-    <p>${own.size?'Adjust your sorting style to bring more cards into your binder.':'Scan your cards to fill these pages automatically in your sorting order.'}</p>
-    <div class="row" style="justify-content:center"><button class="pri" data-go="${own.size?'sorting':'scan'}">${own.size?'Change sorting':'Scan cards'}</button></div>
+    <h3>${custom?'No cards match that color filter':own.size?'No cards match your binder rules':'Your binder is empty'}</h3>
+    <p>${custom?'Try choosing Every color or switching back to Binder order.':own.size?'Adjust your sorting style to bring more cards into your binder.':'Scan your cards to fill these pages automatically in your sorting order.'}</p>
+    <div class="row" style="justify-content:center">${custom?'<button class="pri" id="bclear">Reset binder filter</button>':`<button class="pri" data-go="${own.size?'sorting':'scan'}">${own.size?'Change sorting':'Scan cards'}</button>`}</div>
     ${rest?`<div style="margin-top:4px">${rest}</div>`:''}
   </div>`;
   return;
-}
- const cur=secOf(p.it[0].c);
- $('v-binder').innerHTML=`${lay.secs.length>1?`<label class="ask" style="padding:0;max-width:620px;width:100%;margin:auto"><span class="dim">Jump to a section</span><select id="jump">${lay.secs.map((s,i)=>`<option value="${s.p}" ${s.s===cur?'selected':''}>${esc(s.s)} (${s.n})</option>`).join('')}</select></label>`:''}
- <div class="bar"><button data-p="${page-1}" ${page?'':'disabled'} aria-label="Previous page">←</button><strong style="text-align:center;align-self:center">Page ${page+1} of ${lay.pages.length}</strong><button data-p="${page+1}" ${page+1<lay.pages.length?'':'disabled'} aria-label="Next page">→</button></div>
+ }
+ const cur=!custom?secOf(p.it[0].c):'';
+ $('v-binder').innerHTML=`${controls}${!custom&&lay.secs.length>1?`<label class="ask" style="padding:0;max-width:620px;width:100%;margin:auto"><span class="dim">Jump to a section</span><select id="jump">${lay.secs.map(s=>`<option value="${s.p}" ${s.s===cur?'selected':''}>${esc(s.s)} (${s.n})</option>`).join('')}</select></label>`:''}
+ <div class="bar"><button data-p="${page-1}" ${page?'':'disabled'} aria-label="Previous page">←</button><strong style="text-align:center;align-self:center">Page ${page+1} of ${pages.length}</strong><button data-p="${page+1}" ${page+1<pages.length?'':'disabled'} aria-label="Next page">→</button></div>
  <div class="pg" style="grid-template-columns:repeat(${w},minmax(0,1fr))"><div class="rings" aria-hidden="true"><i></i><i></i><i></i><i></i></div>${Array.from({length:cfg.pockets},(_,i)=>{const e=p.it[i];return e?`<button class="cd" aria-label="${esc(e.c.n)}, ${e.q}" data-open="${esc(e.c.id)}">${art(e.c)}${e.q>1?`<em>×${e.q}</em>`:''}</button>`:'<div class="cd no"></div>'}).join('')}</div>
 ${rest?`<div style="text-align:center">${rest}</div>`:''}`;
- preloadPage(page+1);
- preloadPage(page-1);}
+ preloadPage(page+1,pages);
+ preloadPage(page-1,pages);
+}
+
 function drawCards(){const W=$('fwhere').value,O=W?'1':$('fown').value,S=$('fsort').value,nf=[W,$('fset').value,$('fdom').value,S,$('fown').value!=='1'].filter(Boolean).length;
- let l=W?(W==='B'?lay.B:W==='X'?lay.X:lay.S).map(e=>e.c):[...cards.values()].filter(c=>O===''||own.has(c.id)===(O==='1'));l=l.filter(hits).sort(S==='price'?(a,b)=>best(b)-best(a)||cmp(a,b):S==='qty'?(a,b)=>qty(b.id)-qty(a.id)||cmp(a,b):S==='name'?(a,b)=>a.n.localeCompare(b.n):cmp);
+ let l=W?(W==='B'?lay.B:W==='X'?lay.X:lay.S).map(e=>e.c):[...cards.values()].filter(c=>O===''||own.has(c.id)===(O==='1'));l=l.filter(hits).sort((a,b)=>sortBy(S,a,b));
  $('fbtn').textContent=nf?`Filter (${nf})`:'Filter';$('fclear').hidden=!nf&&!$('q').value;$('ccount').textContent=`${plural(l.length,'different card')}${W==='S'?' in spares':W==='X'?' in your box':W==='B'?' in your binder':O==='1'?' you own':O==='0'?' missing':''}`;
  $('clist').innerHTML=l.slice(0,shown).map(line).join('')+(l.length>shown?'<button data-more="1" style="margin-top:12px;width:100%">Show more</button>':'')+(!l.length?`<p>${own.size||O!=='1'?'Nothing matches.':'You have no cards yet.'}</p>`+(O==='1'&&!W&&$('q').value?'<button data-every="1" style="margin-top:10px">Search every Riftbound card</button>':''):'')}
 const mine=()=>[...own].map(([i,o])=>[i,o.n,o.f]);
@@ -392,6 +439,7 @@ function drawVault(){let n=0;for(const o of own.values())n+=o.n+o.f;$('nums').in
  $('vcl').textContent=isAud()?'AUD':'USD';$('fxt').textContent=fx?`US$1 = A$${fx.aud.toFixed(4)} on ${nice(fx.date)}. Converted US prices, not Australian store prices`:'The exchange rate is unavailable';
  $('prt').textContent=Object.keys(prices).length?`${Object.keys(prices).length.toLocaleString('en-AU')} printings priced, last updated ${nice(prDate)}.`:'No prices loaded yet.';
  $('prog').innerHTML=[...new Set(cat.map(c=>setOf(c.id)))].sort((a,b)=>ix(SETORD,a)-ix(SETORD,b)).map(s=>{const b=cat.filter(c=>setOf(c.id)===s&&!c.v&&/^\d/.test(numOf(c.id))),g=b.filter(c=>own.has(c.id)).length;return`<div><span>${esc(setName(s))}</span><u><i style="width:${100*g/(b.length||1)}%"></i></u><span>${g} of ${b.length}</span></div>`}).join('')}
+
 /* one card, opened from anywhere */
 let openId=null;
 function sheet(id){const c=cards.get(id);if(!c){$('sheet').close();return}openId=id;const o=own.get(id)||{n:0,f:0},a=pOf(id,0),b=pOf(id,1),P=prices[id]||[],ct=(k,t,v)=>`<div class="cnt"><span>${t}</span><button data-s="${k}-" aria-label="One fewer ${t.toLowerCase()}" ${v?'':'disabled'}>−</button><b>${v}</b><button data-s="${k}+" aria-label="One more ${t.toLowerCase()}">+</button></div>`;
@@ -422,6 +470,7 @@ function drawSort(){const L=cfg.levels,n=L.length,RB=['every card','uncommons an
  $('lvs').innerHTML=L.map((l,i)=>`<div class="mv"><b>${i+1}</b><span>${KEYS[l.k]}</span><div class="row"><button class="dir" data-dir="${i}" aria-label="${KEYS[l.k]}: ${dir(l)}. Tap to flip">${dir(l)}</button>${arrows('levels',i,n,KEYS[l.k])}<button data-del="${i}" ${n>1?'':'disabled'} aria-label="Remove ${KEYS[l.k]}">×</button></div></div>`).join('');
  $('addl').innerHTML='<option value="">Add a rule…</option>'+Object.entries(KEYS).filter(([k])=>!L.some(l=>l.k===k)).map(([k,t])=>`<option value="${k}">${t}</option>`).join('');
  const ol=(k,f)=>cfg[k].map((d,i)=>`<div class="mv"><b>${i+1}</b><span>${f?`<i style="background:var(--${d})"></i>`:''}${d}</span><div class="row">${arrows(k,i,cfg[k].length,d)}</div></div>`).join('');$('od').innerHTML=ol('domains',1);$('ot').innerHTML=ol('types')}
+
 /* decks and players */
 let players=[{id:'p1',name:'Player 1'}],decks=new Map(),who='',dOpen=null,dEdit=null,pEdit=null,sure=false;const memo=new Map();
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -506,6 +555,7 @@ for(const s of['market','vault','recent'])$(s).addEventListener('click',e=>{cons
 $('rmbtn')?.addEventListener('click',()=>{rmMode=!rmMode;drawCol()});
 $('collection').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const D=b.dataset;
+  if(b.id==='bclear'){bSort='';bDom='';page=0;drawCol();return}
   if(D.open){
     if(rmMode){
       const id=D.open,o=own.get(id);if(!o)return;
@@ -521,7 +571,11 @@ $('collection').addEventListener('click',e=>{
   else if(D.setpick){clearF();$('fset').value=D.setpick;$('fown').value='';view='cards';drawCol()}
   else if(D.in){clearF();$('fwhere').value=D.in;view='cards';drawCol()}else if(D.every){$('fown').value='';drawCol()}
 });
-$('v-binder').addEventListener('change',e=>{if(e.target.id==='jump'){page=+e.target.value;drawCol();$('jump')?.focus()}});
+$('v-binder').addEventListener('change',e=>{
+ if(e.target.id==='jump'){page=+e.target.value;drawCol();$('jump')?.focus()}
+ if(e.target.id==='bsort'){bSort=e.target.value;page=0;drawCol();$('bsort')?.focus()}
+ if(e.target.id==='bdom'){bDom=e.target.value;page=0;drawCol();$('bdom')?.focus()}
+});
 const clearF=()=>{for(const i of['q','fset','fdom','fwhere','fsort'])$(i).value='';$('fown').value='1';shown=60};
 $('fclear').onclick=()=>{clearF();drawCol()};
 $('fbtn').onclick=()=>{const h=$('fbox').hidden=!$('fbox').hidden;$('fbtn').setAttribute('aria-expanded',!h)};
