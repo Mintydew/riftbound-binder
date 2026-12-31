@@ -364,8 +364,8 @@ function drawCol(){
   ({binder:drawBinder,cards:drawCards})[view]();
 }
 
-/* virtual binder with live sort, counts in dropdown & 2-page spread view */
-let bSort='',bDom='',bTwo=ls0('rb-two')===true;
+/* virtual binder with live sort, counts in dropdown & auto 2-page spread view */
+let bSort='',bDom='',bTwo=ls0('rb-two');
 
 function renderPageGrid(p,w){
   if(!p)return `<div class="pg" style="grid-template-columns:repeat(${w},minmax(0,1fr))">${Array.from({length:cfg.pockets},()=>'<div class="cd no"></div>').join('')}</div>`;
@@ -405,14 +405,15 @@ function drawBinder(){
     }
   }
 
-  const step=bTwo?2:1;
-  if(bTwo)page=Math.floor(page/2)*2;
+  const two=bTwo===null?pages.length>1:bTwo&&pages.length>1;
+  const step=two?2:1;
+  if(two)page=Math.floor(page/2)*2;
   page=Math.max(0,Math.min(page,Math.max(0,pages.length-1)));
 
-  const p=pages[page], p2=bTwo?pages[page+1]:null;
+  const p=pages[page], p2=two?pages[page+1]:null;
   const w={4:2,9:3,12:4}[cfg.pockets]||3;
 
-  const controls=`<div class="row" style="max-width:${bTwo?'1120px':'620px'};width:100%;margin:0 auto 10px;gap:8px;flex-wrap:wrap">
+  const controls=`<div class="row" style="max-width:${two?'1120px':'620px'};width:100%;margin:0 auto 10px;gap:8px;flex-wrap:wrap">
     <select id="bsort" aria-label="Sort binder" style="flex:1;min-width:150px">
       <option value="" ${bSort===''?'selected':''}>Binder order (default)</option>
       <option value="domain" ${bSort==='domain'?'selected':''}>Color / Domain</option>
@@ -429,10 +430,10 @@ function drawBinder(){
       ${DOM.map(d=>`<option value="${d}" ${bDom===d?'selected':''}>${d}</option>`).join('')}
       <option value="None" ${bDom==='None'?'selected':''}>Colourless</option>
     </select>
-    <div class="seg" role="group" aria-label="Pages shown">
-      <button data-two="0" class="${!bTwo?'pick':''}" aria-pressed="${!bTwo}">1 page</button>
-      <button data-two="1" class="${bTwo?'pick':''}" aria-pressed="${bTwo}">2 pages</button>
-    </div>
+    ${pages.length>1?`<div class="seg" role="group" aria-label="Pages shown">
+      <button data-two="0" class="${!two?'pick':''}" aria-pressed="${!two}">1 page</button>
+      <button data-two="1" class="${two?'pick':''}" aria-pressed="${two}">2 pages</button>
+    </div>`:''}
   </div>`;
 
   if(!p){
@@ -447,11 +448,11 @@ function drawBinder(){
   }
 
   const cur=secs.length?(custom?lab('domain',p.it[0].c):secOf(p.it[0].c)):'';
-  const pageLabel=bTwo&&p2
+  const pageLabel=two&&p2
     ? `Pages ${page+1}–${page+2} of ${pages.length}`
     : `Page ${page+1} of ${pages.length}`;
 
-  const body=bTwo
+  const body=two
     ? `<div class="spread">${renderPageGrid(p,w)}<div class="spine" aria-hidden="true"><i></i><i></i><i></i><i></i></div>${renderPageGrid(p2,w)}</div>`
     : `<div class="pg" style="grid-template-columns:repeat(${w},minmax(0,1fr))"><div class="rings" aria-hidden="true"><i></i><i></i><i></i><i></i></div>${Array.from({length:cfg.pockets},(_,i)=>{
         const e=p.it[i];
@@ -461,8 +462,8 @@ function drawBinder(){
       }).join('')}</div>`;
 
   $('v-binder').innerHTML=`${controls}
-    ${secs.length>1?`<label class="ask" style="padding:0;max-width:${bTwo?'1120px':'620px'};width:100%;margin:auto"><span class="dim">Jump to a section</span><select id="jump">${secs.map(s=>`<option value="${s.p}" ${s.s===cur?'selected':''}>${esc(s.s)} (${s.n})</option>`).join('')}</select></label>`:''}
-    <div class="bar" style="max-width:${bTwo?'1120px':'620px'}">
+    ${secs.length>1?`<label class="ask" style="padding:0;max-width:${two?'1120px':'620px'};width:100%;margin:auto"><span class="dim">Jump to a section</span><select id="jump">${secs.map(s=>`<option value="${s.p}" ${s.s===cur?'selected':''}>${esc(s.s)} (${s.n})</option>`).join('')}</select></label>`:''}
+    <div class="bar" style="max-width:${two?'1120px':'620px'}">
       <button data-p="${page-step}" ${page?'':'disabled'} aria-label="Previous page">←</button>
       <strong style="text-align:center;align-self:center">${pageLabel}</strong>
       <button data-p="${page+step}" ${page+step<pages.length?'':'disabled'} aria-label="Next page">→</button>
@@ -471,7 +472,7 @@ function drawBinder(){
     ${rest?`<div style="text-align:center">${rest}</div>`:''}`;
 
   preloadPage(page+step,pages);
-  if(bTwo)preloadPage(page+step+1,pages);
+  if(two)preloadPage(page+step+1,pages);
   preloadPage(page-step,pages);
 }
 
