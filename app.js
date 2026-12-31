@@ -120,31 +120,147 @@ function layout(own){const B=[],X=[],S=[];
  X.forEach((e,i)=>at.set(e.c.id,{w:'Box',s:secOf(e.c),prev:X[i-1]&&secOf(X[i-1].c)===secOf(e.c)?X[i-1].c.n:null}));
  return{B,X,S,pages,secs,at,sp:new Map(S.map(e=>[e.c.id,e.q]))}}
 
-/* saving */
-let chain=Promise.resolve();const pend=new Map(),failed=new Set();
-function put(key,data){if(!col){if(key==='prices')ls('rb-prices',{p:prices,date:prDate});ls('rb-own',{own:[...own],cfg,players,decks:[...decks.values()],cards:Object.fromEntries([...own.keys()].map(i=>[i,cards.get(i)]).filter(([,c])=>c?.own))});return}
- pend.set(key,(pend.get(key)||0)+1);chain=chain.then(async()=>{if(pend.get(key)>1){pend.set(key,pend.get(key)-1);return}
-  for(let t=0;t<4;t++){try{data?await col.doc(key).set(data):await col.doc(key).delete();failed.delete(key);break}catch(e){if(t===3){failed.add(key);say("Some changes haven't saved. Check your connection, then change the card again.")}else await new Promise(r=>setTimeout(r,1500*(t+1)))}}
-  pend.delete(key)})}
-function setOwn(id,n,f){n=Math.max(0,n);f=Math.max(0,f);const c=cards.get(id);if(n+f)own.set(id,{n,f});else own.delete(id);put('c-'+id,n+f?{id,n,f,...(c?.own?{card:c}:{})}:null)}
-const saveCfg=()=>put('settings',{cfg:JSON.parse(JSON.stringify(cfg))});
-function takeCfg(x){if(!x||typeof x!=='object')return;cfg={...structuredClone(DEF),...x};if(!Array.isArray(cfg.wish))cfg.wish=[];cfg.levels=(cfg.levels||[]).filter(l=>KEYS[l.k]).map(l=>({k:l.k,d:l.d}));if(!cfg.levels.length)cfg.levels=structuredClone(DEF.levels)}
-function takeCard(o){if(o.card&&!cards.has(o.id))cards.set(o.id,{...o.card,d:[...o.card.d||[]],k:[...o.card.k||[]]});if(cards.has(o.id))own.set(o.id,{n:+o.n||0,f:+o.f||0})}
-async function connect(){
- const use=n=>window.claude?.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
- use('downloads').then(d=>{dls=d});
- const[db,user]=await Promise.all([use('db'),use('user')]),id=db&&user?await user.id():null;
- if(!id){const s=ls('rb-own');if(s){takeCfg(s.cfg);if(s.players?.length)players=s.players;for(const d of s.decks||[])decks.set(d.id,d);for(const[i,o]of s.own||[])takeCard({id:i,...o,card:s.cards?.[i]})}const lp=ls('rb-prices');if(lp)usePrices(lp);ready=true;say('');draw();return}
- const c=db.collection('data/users/'+id),t=setTimeout(()=>say('Still loading your collection. Check your connection if this continues.'),10000);
- c.onSnapshot(s=>{if(s.metadata?.fromCache&&!ready)return;clearTimeout(t);if(!ready){ready=true;col=c;shots2=db.collection('data/users/'+id+'/lists/photos');shots2.doc('cover').get().then(d=>{if(d.exists)setCover(d.data().img)}).catch(()=>{});say('')}
-  const n0=cat.length,ds=new Set();const seen=new Set();for(const d of [...s.docs].sort((a,b)=>b.id.startsWith('list-')-a.id.startsWith('list-'))){const v=d.data();if(d.id==='settings'){if(!pend.has('settings'))takeCfg(JSON.parse(JSON.stringify(v.cfg||{})));continue}if(d.id==='prices'){if(!pend.has('prices')){usePrices({p:JSON.parse(JSON.stringify(v.p||{})),date:String(v.date||'')})}continue}
-   if(d.id.startsWith('list-')){if(!pend.has(d.id))for(const c of v.list||[])if(!cat.some(x=>x.id===c.id))listed({...c,d:[...c.d],k:[...c.k]});continue}
-   if(d.id==='players'){if(!pend.has('players')&&v.list?.length)players=v.list.map(p=>({id:String(p.id),name:String(p.name)}));continue}
-   if(d.id.startsWith('deck-')){ds.add(v.id);if(!pend.has(d.id)&&!failed.has(d.id))decks.set(v.id,{id:v.id,name:String(v.name||'Deck'),player:v.player,built:!!v.built,mine:v.mine!==false,list:String(v.list||'')});continue}
-   if(!v?.id)continue;seen.add(v.id);if(!pend.has(d.id)&&!failed.has(d.id))takeCard(v)}
-  for(const i of[...own.keys()])if(!seen.has(i)&&!pend.has('c-'+i)&&!failed.has('c-'+i))own.delete(i);
-  for(const i of[...decks.keys()])if(!ds.has(i)&&!pend.has('deck-'+i)&&!failed.has('deck-'+i))decks.delete(i);
-  if(cat.length!==n0)DeviceScan.index(cat);draw()},()=>{clearTimeout(t);say("Your collection couldn't be loaded. Reload the page to try again.")})}
+/* saving (Supabase Realtime) */
+const SUPABASE_URL = 'https://cqpvlyqakpfrwfvyeymo.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_4sRAJrPSIqPRXX1pjOQzlA_HFRbidni';
+const sb = window.supabase?.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let chain = Promise.resolve();
+const pend = new Map(), failed = new Set();
+
+function applyDoc(id, v) {
+  if (id === 'settings') {
+    if (!pend.has('settings')) takeCfg(JSON.parse(JSON.stringify(v.cfg || {})));
+    return;
+  }
+  if (id === 'prices') {
+    if (!pend.has('prices')) usePrices({ p: JSON.parse(JSON.stringify(v.p || {})), date: String(v.date || '') });
+    return;
+  }
+  if (id.startsWith('list-')) {
+    if (!pend.has(id)) for (const c of v.list || []) if (!cat.some(x => x.id === c.id)) listed({ ...c, d: [...c.d], k: [...c.k] });
+    return;
+  }
+  if (id === 'players') {
+    if (!pend.has('players') && v.list?.length) players = v.list.map(p => ({ id: String(p.id), name: String(p.name) }));
+    return;
+  }
+  if (id.startsWith('deck-')) {
+    if (!pend.has(id) && !failed.has(id)) decks.set(v.id, { id: v.id, name: String(v.name || 'Deck'), player: v.player, built: !!v.built, mine: v.mine !== false, list: String(v.list || '') });
+    return;
+  }
+  if (id === 'cover') {
+    setCover(v.img);
+    return;
+  }
+  if (v?.id && !pend.has(id) && !failed.has(id)) takeCard(v);
+}
+
+function put(key, data) {
+  if (!sb || !ready) {
+    if (key === 'prices') ls('rb-prices', { p: prices, date: prDate });
+    ls('rb-own', { own: [...own], cfg, players, decks: [...decks.values()], cards: Object.fromEntries([...own.keys()].map(i => [i, cards.get(i)]).filter(([, c]) => c?.own)) });
+    return;
+  }
+  pend.set(key, (pend.get(key) || 0) + 1);
+  chain = chain.then(async () => {
+    if (pend.get(key) > 1) { pend.set(key, pend.get(key) - 1); return; }
+    for (let t = 0; t < 4; t++) {
+      try {
+        const res = data
+          ? await sb.from('kv_store').upsert({ key, data, updated_at: new Date().toISOString() })
+          : await sb.from('kv_store').delete().eq('key', key);
+        if (res.error) throw res.error;
+        failed.delete(key);
+        break;
+      } catch (e) {
+        if (t === 3) {
+          failed.add(key);
+          say("Some changes haven't saved. Check your connection, then change the card again.");
+        } else await new Promise(r => setTimeout(r, 1500 * (t + 1)));
+      }
+    }
+    pend.delete(key);
+  });
+}
+
+function setOwn(id, n, f) {
+  n = Math.max(0, n); f = Math.max(0, f);
+  const c = cards.get(id);
+  if (n + f) own.set(id, { n, f }); else own.delete(id);
+  put('c-' + id, n + f ? { id, n, f, ...(c?.own ? { card: c } : {}) } : null);
+}
+const saveCfg = () => put('settings', { cfg: JSON.parse(JSON.stringify(cfg)) });
+function takeCfg(x) {
+  if (!x || typeof x !== 'object') return;
+  cfg = { ...structuredClone(DEF), ...x };
+  if (!Array.isArray(cfg.wish)) cfg.wish = [];
+  cfg.levels = (cfg.levels || []).filter(l => KEYS[l.k]).map(l => ({ k: l.k, d: l.d }));
+  if (!cfg.levels.length) cfg.levels = structuredClone(DEF.levels);
+}
+function takeCard(o) {
+  if (o.card && !cards.has(o.id)) cards.set(o.id, { ...o.card, d: [...o.card.d || []], k: [...o.card.k || []] });
+  if (cards.has(o.id)) own.set(o.id, { n: +o.n || 0, f: +o.f || 0 });
+}
+
+async function connect() {
+  // Always load localStorage fallback first if offline or before Supabase responds
+  const s = ls('rb-own');
+  if (s) {
+    takeCfg(s.cfg);
+    if (s.players?.length) players = s.players;
+    for (const d of s.decks || []) decks.set(d.id, d);
+    for (const [i, o] of s.own || []) takeCard({ id: i, ...o, card: s.cards?.[i] });
+  }
+  const lp = ls('rb-prices');
+  if (lp) usePrices(lp);
+
+  if (!sb) { ready = true; say(''); draw(); return; }
+
+  const t = setTimeout(() => say('Still loading your collection. Check your connection if this continues.'), 10000);
+  try {
+    const { data, error } = await sb.from('kv_store').select('key,data');
+    if (error) throw error;
+    clearTimeout(t);
+    const n0 = cat.length;
+    const rows = (data || []).sort((a, b) => b.key.startsWith('list-') - a.key.startsWith('list-'));
+    const seen = new Set(), ds = new Set();
+    for (const row of rows) {
+      if (row.key.startsWith('deck-') && row.data?.id) ds.add(row.data.id);
+      if (row.key.startsWith('c-') && row.data?.id) seen.add(row.data.id);
+      applyDoc(row.key, row.data);
+    }
+    for (const i of [...own.keys()]) if (!seen.has(i) && !pend.has('c-' + i) && !failed.has('c-' + i)) own.delete(i);
+    for (const i of [...decks.keys()]) if (!ds.has(i) && !pend.has('deck-' + i) && !failed.has('deck-' + i)) decks.delete(i);
+    if (cat.length !== n0) DeviceScan.index(cat);
+    ready = true;
+    say('');
+    draw();
+
+    // Live updates from your partner's device
+    sb.channel('kv-sync')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'kv_store' }, (payload) => {
+        if (payload.eventType === 'DELETE') {
+          const k = payload.old?.key;
+          if (!k || pend.has(k) || failed.has(k)) return;
+          if (k.startsWith('c-')) own.delete(k.slice(2));
+          else if (k.startsWith('deck-')) decks.delete(k.slice(5));
+          else if (k === 'cover') setCover(null);
+        } else {
+          const row = payload.new;
+          if (!row?.key || pend.has(row.key) || failed.has(row.key)) return;
+          applyDoc(row.key, row.data);
+        }
+        draw();
+      })
+      .subscribe();
+  } catch (e) {
+    clearTimeout(t);
+    ready = true;
+    say("Your collection couldn't be synced right now. Showing local copy.");
+    draw();
+  }
+}
 
 /* drawing */
 const PAL={Fury:['#2b0909','#b91c1c','#f43f5e','#c8aa6e'],Calm:['#052119','#0f766e','#10b981','#c8aa6e'],Mind:['#081a24','#0e5f86','#06b6d4','#c8aa6e'],Body:['#1f120b','#9a3f0c','#f97316','#fbbf24'],Chaos:['#1a0b2e','#6d28d9','#a855f7','#0ac8b9'],Order:['#261704','#92600a','#f5b50b','#fef08a'],None:['#111827','#475569','#94a3b8','#c8aa6e']};
@@ -359,9 +475,8 @@ const files=(inp,fn)=>{$(inp).onchange=()=>{const f=[...$(inp).files];$(inp).val
 new MutationObserver(hydrate).observe(document.body,{childList:true,subtree:true});
 const okCover=s=>typeof s==='string'&&s.length<400000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s);
 function setCover(s){const on=okCover(s);$('cover').hidden=$('covx').hidden=!on;$('cover').style.backgroundImage=on?`url("${s}")`:'';$('covt').textContent=on?'Change cover photo':'Add a cover photo'}
-files('cov',async([f])=>{try{const b=await createImageBitmap(f),k=Math.min(1,1000/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);const s=c.toDataURL('image/jpeg',.75);if(!okCover(s))throw 0;setCover(s);
- if(shots2)chain=chain.then(()=>shots2.doc('cover').set({img:s})).catch(()=>say("The cover photo didn't save. Try a smaller picture."));else say('This cover lasts until you close the page. Sign in to Claude to keep it.')}catch{say("That picture couldn't be read. Try a JPEG or PNG.")}});
-$('covx').onclick=()=>{setCover(null);if(shots2)chain=chain.then(()=>shots2.doc('cover').delete()).catch(()=>say("The cover photo wasn't removed. Try again."))};
+files('cov',async([f])=>{try{const b=await createImageBitmap(f),k=Math.min(1,1000/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);const s=c.toDataURL('image/jpeg',.75);if(!okCover(s))throw 0;setCover(s);put('cover',{img:s})}catch{say("That picture couldn't be read. Try a JPEG or PNG.")}});
+$('covx').onclick=()=>{setCover(null);put('cover',null)};
 $('hcur').onclick=$('vcur').onclick=()=>{if(!fx){say('The exchange rate is unavailable, so prices stay in US dollars.');return}cur=isAud()?'USD':'AUD';ls('rb-cur',cur);draw()};
 const g0=ls0('rb-grid');if(g0)$('grid').value=g0;sumSet();$('grid').onchange=()=>{ls('rb-grid',$('grid').value);sumSet()};
 for(const ev of['pointerdown','click','keydown'])addEventListener(ev,wake,true);
